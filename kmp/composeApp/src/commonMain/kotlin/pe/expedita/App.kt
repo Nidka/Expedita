@@ -1,0 +1,106 @@
+package pe.expedita
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import pe.expedita.infrastructure.crearContenedor
+import pe.expedita.infrastructure.supabase.ConfigExpedita
+import pe.expedita.ui.EstadoSesion
+import pe.expedita.ui.LocalSesionApp
+import pe.expedita.ui.SesionApp
+import pe.expedita.ui.Shell
+import androidx.compose.material3.TextButton
+import pe.expedita.ui.RutaPublica
+import pe.expedita.ui.avance.PantallaAvance
+import pe.expedita.ui.plataforma.rutaInicial
+import pe.expedita.ui.privacidad.PantallaPrivacidad
+import pe.expedita.ui.rutaPublicaDesdePath
+import pe.expedita.ui.acceso.PantallaAcceso
+import pe.expedita.ui.acceso.PantallaCrearEstudio
+import pe.expedita.ui.componentes.Cargando
+import pe.expedita.ui.tema.TemaExpedita
+
+/**
+ * Raíz de la app. La conexión a Supabase viene de [BuildConfig] (generado en compilación);
+ * sin ella, la app corre en modo demo con datos ficticios en memoria.
+ *
+ * @param urlRedireccion adonde vuelven los enlaces de correo (en web: `window.location.origin`).
+ */
+@Composable
+fun App(urlRedireccion: String? = null) {
+    TemaExpedita {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            val alcance = rememberCoroutineScope()
+            var sesionApp by remember { mutableStateOf<SesionApp?>(null) }
+            var fallo by remember { mutableStateOf<String?>(null) }
+
+            LaunchedEffect(Unit) {
+                try {
+                    val config = ConfigExpedita(
+                        supabaseUrl = BuildConfig.SUPABASE_URL.ifBlank { null },
+                        supabaseAnonKey = BuildConfig.SUPABASE_ANON_KEY.ifBlank { null },
+                        urlRedireccion = urlRedireccion,
+                    )
+                    val contenedor = crearContenedor(config)
+                    sesionApp = SesionApp(contenedor, alcance, demo = !config.supabaseConfigurado)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    fallo = e.message ?: "No se pudo abrir Expedita."
+                }
+            }
+
+            val s = sesionApp
+            when {
+                fallo != null -> Column(
+                    Modifier.fillMaxSize().padding(24.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text("No se pudo abrir Expedita", style = MaterialTheme.typography.titleMedium)
+                    Text(fallo!!, color = MaterialTheme.colorScheme.error)
+                }
+                s == null -> Cargando()
+                else -> CompositionLocalProvider(LocalSesionApp provides s) { Raiz(s) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Raiz(s: SesionApp) {
+    val estado by s.estado.collectAsState()
+    // Rutas públicas: se resuelven antes del inicio de sesión (el enlace de avance del cliente no pide cuenta).
+    var publica by remember { mutableStateOf(rutaPublicaDesdePath(rutaInicial())) }
+    when (val p = publica) {
+        is RutaPublica.Avance -> return PantallaAvance(s.c, p.token)
+        RutaPublica.Privacidad -> return Column(Modifier.fillMaxSize()) {
+            TextButton({ publica = null }, Modifier.padding(start = 8.dp, top = 8.dp)) { Text("Volver a Expedita") }
+            PantallaPrivacidad()
+        }
+        null -> Unit
+    }
+    when (val e = estado) {
+        EstadoSesion.Cargando -> Cargando()
+        EstadoSesion.Anonimo -> PantallaAcceso(s.c, alEntrar = s::comprobar, alVerPrivacidad = { publica = RutaPublica.Privacidad })
+        is EstadoSesion.SinEstudio -> PantallaCrearEstudio(s.c, e.email, alCrear = s::comprobar, alCambiarCuenta = s::cerrarSesion)
+        is EstadoSesion.Dentro -> Shell(e.estudio)
+    }
+}
