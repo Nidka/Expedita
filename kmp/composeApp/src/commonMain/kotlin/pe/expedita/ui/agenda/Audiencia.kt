@@ -29,7 +29,10 @@ import pe.expedita.ui.LocalAvisar
 import pe.expedita.ui.LocalEstudio
 import pe.expedita.ui.componentes.CampoFecha
 import pe.expedita.ui.componentes.CampoHora
-import pe.expedita.ui.componentes.DialogoForm
+import pe.expedita.ui.componentes.FilaCampos
+import pe.expedita.ui.componentes.PanelFormulario
+import pe.expedita.ui.expedientes.MasOpciones
+import androidx.compose.material3.MaterialTheme
 import pe.expedita.ui.componentes.SelectorExpediente
 import pe.expedita.ui.componentes.Selector
 import pe.expedita.ui.componentes.horaValida
@@ -102,30 +105,36 @@ fun DialogoAudiencia(alCerrar: () -> Unit, expedienteId: String? = null, existen
         }
     }
 
-    DialogoForm(
-        if (existente != null) "Editar audiencia" else "Programar audiencia",
-        alCerrar,
-        "Aparecerá en el calendario y en «Qué toca hoy» desde 7 días antes.",
-        pie = {
-            BotonTexto("Cancelar", alCerrar)
-            BotonPrimario(if (guardando) "Guardando…" else "Guardar", ::guardar, habilitado = !guardando)
-        },
+    PanelFormulario(
+        abierto = true,
+        titulo = if (existente != null) "Editar audiencia" else "Programar audiencia",
+        alCerrar = { if (!guardando) alCerrar() },
+        guardarTexto = if (guardando) "Guardando…" else "Guardar",
+        guardarHabilitado = !guardando && exp != null && fecha != null && errorHora == null,
+        alGuardar = ::guardar,
     ) {
+        Text("Aparecerá en el calendario y en «Qué toca hoy» desde 7 días antes.", style = MaterialTheme.typography.bodySmall, color = ExpeditaTema.colores.sello)
         SelectorExpediente(exp, { exp = it; errorExp = null }, Modifier.fillMaxWidth(), error = errorExp)
-        Selector("Tipo", tipo, TIPOS_AUDIENCIA, { it.texto }, Modifier.fillMaxWidth()) { tipo = it }
-        Selector(
-            "Modalidad", modalidad, ModalidadAudiencia.entries,
-            { it.valor.replaceFirstChar { c -> c.uppercase() } }, Modifier.fillMaxWidth(),
-        ) { modalidad = it }
-        CampoFecha(fecha, { fecha = it }, "Fecha", Modifier.fillMaxWidth())
-        CampoHora(hora, { hora = it }, Modifier.fillMaxWidth(), error = errorHora)
+        FilaCampos {
+            CampoFecha(fecha, { fecha = it }, "Fecha", Modifier.fillMaxWidth())
+            CampoHora(hora, { hora = it }, Modifier.fillMaxWidth(), error = errorHora)
+        }
+        FilaCampos {
+            Selector("Tipo", tipo, TIPOS_AUDIENCIA, { it.texto }, Modifier.fillMaxWidth()) { tipo = it }
+            Selector(
+                "Modalidad", modalidad, ModalidadAudiencia.entries,
+                { it.valor.replaceFirstChar { c -> c.uppercase() } }, Modifier.fillMaxWidth(),
+            ) { modalidad = it }
+        }
         CampoTexto(lugar, { lugar = it }, "Sala o enlace (opcional)", Modifier.fillMaxWidth())
-        CampoTexto(responsable, { responsable = it }, "Abogado responsable (opcional)", Modifier.fillMaxWidth())
-        CampoTexto(resolucion, { resolucion = it }, "Resolución que la programa (opcional)", Modifier.fillMaxWidth())
-        Selector(
-            "Estado", estado, EstadoAudiencia.entries,
-            { it.valor.replaceFirstChar { c -> c.uppercase() } }, Modifier.fillMaxWidth(),
-        ) { estado = it }
-        CampoTextoLargo(notas, { notas = it }, "Notas (opcional)", minLineas = 2)
+        MasOpciones(inicialAbierto = existente != null) {
+            CampoTexto(responsable, { responsable = it }, "Abogado responsable (opcional)", Modifier.fillMaxWidth())
+            CampoTexto(resolucion, { resolucion = it }, "Resolución que la programa (opcional)", Modifier.fillMaxWidth())
+            Selector(
+                "Estado", estado, EstadoAudiencia.entries,
+                { it.valor.replaceFirstChar { c -> c.uppercase() } }, Modifier.fillMaxWidth(),
+            ) { estado = it }
+            CampoTextoLargo(notas, { notas = it }, "Notas (opcional)", minLineas = 2)
+        }
     }
 }

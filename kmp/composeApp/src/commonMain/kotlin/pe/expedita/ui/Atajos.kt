@@ -68,6 +68,7 @@ internal fun DialogoAtajos(irA: List<AtajoIr>, alCerrar: () -> Unit) {
         "General" to listOf(
             Fila("Buscar expedientes, secciones y ayuda", listOf("Ctrl", "K"), "+"),
             Fila("Buscar (también)", listOf("/")),
+            Fila("Abrir Ajustes → Accesibilidad", listOf("Ctrl", ","), "+"),
             Fila("Ver estos atajos", listOf("?")),
             Fila("Cambiar entre tema claro y oscuro", listOf("T")),
             Fila("Cerrar ventanas y paneles", listOf("Esc")),

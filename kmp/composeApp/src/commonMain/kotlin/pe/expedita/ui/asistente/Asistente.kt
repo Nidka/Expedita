@@ -44,9 +44,15 @@ import pe.expedita.domain.plazos.VIAS
 import pe.expedita.ui.LocalAvisar
 import pe.expedita.ui.LocalEstudio
 import pe.expedita.ui.componentes.EncabezadoPagina
-import pe.expedita.ui.componentes.Michi
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import pe.expedita.ui.expedientes.MasOpciones
+import pe.expedita.ui.fase2b.Pestanas
+import pe.expedita.ui.tema.tweenCorto
 import pe.expedita.ui.componentes.Pagina
-import pe.expedita.ui.componentes.Pose
 import pe.expedita.ui.componentes.Selector
 import pe.expedita.ui.componentes.Tarjeta
 import pe.expedita.ui.etiquetaExp
@@ -85,7 +91,6 @@ private fun Resultado(texto: String, etiqueta: String, expId: Id?, alLlevarAEscr
 @Composable
 private fun Trabajando(texto: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(vertical = 8.dp)) {
-        Michi(Pose.PENSANDO, Modifier.size(64.dp))
         Text(texto, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -130,14 +135,14 @@ private fun Sugerencias() {
         }
     }
 
-    Tarjeta {
+    Tarjeta(Modifier.animateContentSize(tweenCorto())) {
         Text("Sugerencias de impulso", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
         Text(
             "Claude revisa etapa, plazos y días sin movimiento de cada expediente activo y propone qué hacer primero.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        BotonContorno(if (cargando) "Revisando expedientes…" else "Pedir sugerencias", ::pedir, habilitado = !cargando)
+        BotonPrimario(if (cargando) "Revisando expedientes…" else "Pedir sugerencias", ::pedir, habilitado = !cargando)
         if (cargando) Trabajando("Revisando etapas, plazos y días sin movimiento…")
         else if (texto.isNotEmpty()) Resultado(texto, "Sugerencias", null, null)
     }
@@ -171,7 +176,7 @@ private fun Redactar(alLlevarAEscritos: ((String, Id?) -> Unit)?) {
         }
     }
 
-    Tarjeta {
+    Tarjeta(Modifier.animateContentSize(tweenCorto())) {
         Text("Redactar escrito", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
         Text(
             "Borrador con formato peruano. Los datos que falten quedan entre [CORCHETES].",
@@ -180,7 +185,9 @@ private fun Redactar(alLlevarAEscritos: ((String, Id?) -> Unit)?) {
         )
         SelectorExpedienteCampo(d, expId, { expId = it?.id })
         Selector("Tipo de escrito", tipo, TIPOS_ESCRITO, { it }, Modifier.fillMaxWidth()) { tipo = it }
-        CampoTexto(indicaciones, { indicaciones = it }, "Indicaciones (opcional)", lineas = 2, maxLineas = 5, ayuda = "Ej.: mencionar que la audiencia se frustró dos veces.")
+        MasOpciones(texto = "Más opciones · indicaciones", inicialAbierto = indicaciones.isNotEmpty()) {
+            CampoTexto(indicaciones, { indicaciones = it }, "Indicaciones (opcional)", lineas = 2, maxLineas = 5, ayuda = "Ej.: mencionar que la audiencia se frustró dos veces.")
+        }
         BotonPrimario(if (cargando) "Redactando…" else "Redactar borrador", ::redactar, habilitado = !cargando)
         if (cargando) Trabajando("Redactando el borrador…")
         else if (texto.isNotEmpty()) Resultado(texto, "Escrito", expId, alLlevarAEscritos)
@@ -194,16 +201,20 @@ private fun Redactar(alLlevarAEscritos: ((String, Id?) -> Unit)?) {
  */
 @Composable
 fun PantallaAsistente(alLlevarAEscritos: ((texto: String, expedienteId: Id?) -> Unit)? = null) {
+    // Una sola tarea a la vez, para que haya una sola acción principal a la vista.
+    var tarea by remember { mutableStateOf(0) }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         Pagina {
-            Column(Modifier.padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(32.dp)) {
+            Column(Modifier.padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 EncabezadoPagina(
                     "Asistente",
                     "Claude propone; un abogado revisa y decide. Nada se presenta ni se guarda solo.",
                     ayuda = "asistente",
                 )
-                Sugerencias()
-                Redactar(alLlevarAEscritos)
+                Pestanas(listOf(0, 1), tarea, { if (it == 0) "Redactar escrito" else "Sugerencias de impulso" }, { tarea = it })
+                AnimatedContent(tarea, transitionSpec = { fadeIn(tweenCorto()) togetherWith fadeOut(tweenCorto()) }, label = "tarea") { t ->
+                    if (t == 0) Redactar(alLlevarAEscritos) else Sugerencias()
+                }
             }
         }
     }

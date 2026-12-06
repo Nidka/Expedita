@@ -43,6 +43,8 @@ object Iconos {
     )
     val Buscar: ImageVector = icono("Buscar", "M21 21l-4.34-4.34", "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z")
     val Check: ImageVector = icono("Check", "M20 6L9 17l-5-5")
+    val Cerrar: ImageVector = icono("Cerrar", "M18 6L6 18", "M6 6l12 12")
+    val Alerta: ImageVector = icono("Alerta", "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z", "M12 8v4", "M12 16h.01")
     val Posponer: ImageVector = icono("Posponer", "M12 6v6l4 2", "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z")
     val Izquierda: ImageVector = icono("Izquierda", "M15 18l-6-6 6-6")
     val Derecha: ImageVector = icono("Derecha", "M9 18l6-6-6-6")

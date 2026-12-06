@@ -68,8 +68,20 @@ import pe.expedita.ui.LocalEstudio
 import pe.expedita.ui.componentes.EncabezadoPagina
 import pe.expedita.ui.componentes.EstadoVacio
 import pe.expedita.ui.componentes.Lista
-import pe.expedita.ui.componentes.Pagina
-import pe.expedita.ui.componentes.Pose
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import pe.expedita.ui.ClaseAncho
+import pe.expedita.ui.LocalClaseAncho
+import pe.expedita.ui.componentes.AccionPrincipal
+import pe.expedita.ui.componentes.PlantillaCalendario
+import pe.expedita.ui.componentes.Semana
+import pe.expedita.ui.componentes.VistaCalendario
+import pe.expedita.ui.componentes.vistaEfectiva
+import pe.expedita.ui.esCompacto
+import pe.expedita.ui.fechaCorta
+import pe.expedita.ui.tema.tweenCorto
 import pe.expedita.ui.componentes.Seccion
 import pe.expedita.ui.componentes.Separador
 import pe.expedita.ui.etiquetaExp
@@ -153,14 +165,15 @@ fun PantallaAgenda(alAbrir: (String) -> Unit, suscribirAlInicio: Boolean = false
     val uri = LocalUriHandler.current
     val programar = LocalProgramarAudiencia.current
     var editando by remember { mutableStateOf<Audiencia?>(null) }
-    var menu by remember { mutableStateOf(false) }
     var suscribir by remember { mutableStateOf(suscribirAlInicio) }
-    val estado = remember { AgendaEstado(d.hoy) }
-    val primero by estado.mes.collectAsState()
+    var vista by remember { mutableStateOf(VistaCalendario.MES) }
+    var ancla by remember { mutableStateOf(d.hoy) }
     val items = remember(d) { eventos(d) }
     val proximas = remember(d) {
         d.audiencias.filter { it.fecha >= d.hoy }.sortedWith(compareBy({ it.fecha }, { it.hora ?: "" }))
     }
+    val efectiva = vistaEfectiva(vista)
+    val lunes = remember(ancla) { sumarDias(ancla, -((diaSemana(ancla) + 6) % 7)) }
 
     fun exportar() {
         val futuros = items.filter { it.fecha >= d.hoy }
@@ -173,132 +186,149 @@ fun PantallaAgenda(alAbrir: (String) -> Unit, suscribirAlInicio: Boolean = false
         }
     }
 
+    fun mover(delta: Int) {
+        ancla = if (efectiva == VistaCalendario.SEMANA) sumarDias(ancla, 7 * delta)
+        else LocalDate(ancla.year, ancla.month, 1).plus(delta, DateTimeUnit.MONTH)
+    }
+
     LazyColumn(Modifier.fillMaxWidth()) {
         item {
-            Pagina {
-                Column(verticalArrangement = Arrangement.spacedBy(32.dp), modifier = Modifier.padding(bottom = 32.dp)) {
-                    EncabezadoPagina(
-                        "Agenda",
-                        "Plazos, audiencias y visitas. Los días inhábiles no cuentan para el cómputo.",
-                        acciones = {
-                            Box {
-                                IconButton({ menu = true }) { Icon(Iconos.Mas, contentDescription = "Más opciones") }
-                                DropdownMenu(menu, { menu = false }) {
-                                    DropdownMenuItem(text = { Text("Ver en mi calendario…") }, onClick = { menu = false; suscribir = true })
-                                    DropdownMenuItem(text = { Text("Descargar archivo .ics") }, onClick = { menu = false; exportar() })
-                                }
-                            }
-                            BotonPrimario("Programar audiencia", { programar(null) })
-                        },
-                        ayuda = "agenda",
-                    )
-                    Calendario(d, items, primero, estado, alAbrir)
-                    Seccion("Próximas audiencias") {
-                        if (proximas.isEmpty()) {
-                            EstadoVacio("No hay audiencias programadas", Pose.BALANZA, texto = "Aparecerán aquí cuando las programes.")
-                        } else {
-                            Lista {
-                                for (a in proximas) {
-                                    Row(Modifier.fillMaxWidth().clickable { alAbrir(a.expedienteId) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text(
-                                                "${fecha(a.fecha)}${a.hora?.let { " · $it" } ?: ""} — Audiencia de ${a.tipo.texto.lowercase()}",
-                                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                                            )
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Mono(etiquetaExp(d.expPorId[a.expedienteId]), color = ExpeditaTema.colores.grafito)
+            PlantillaCalendario(
+                titulo = "Agenda",
+                rango = if (efectiva == VistaCalendario.SEMANA) "${fechaCorta(lunes)} – ${fechaCorta(sumarDias(lunes, 6))}" else mes(ancla),
+                alAnterior = { mover(-1) },
+                alHoy = { ancla = d.hoy },
+                alSiguiente = { mover(1) },
+                vista = vista,
+                alCambiarVista = { vista = it },
+                accion = AccionPrincipal("Programar audiencia", { programar(null) }, Iconos.Registrar),
+                leyenda = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Leyenda()
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            BotonTexto("Ver en mi calendario…", { suscribir = true })
+                            BotonTexto("Descargar archivo .ics", ::exportar)
+                        }
+                    }
+                },
+                contenido = { v -> pe.expedita.ui.componentes.ConEsqueleto(d.cargando && d.expedientes.isEmpty(), { pe.expedita.ui.componentes.EsqueletoAgenda() }) {
+                    Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
+                        if (esCompacto()) Semana(d, { ancla = d.hoy })
+                        AnimatedContent(v, transitionSpec = { fadeIn(tweenCorto()) togetherWith fadeOut(tweenCorto()) }, label = "vistaAgenda") { actual ->
+                            Calendario(d, items, ancla, lunes, actual, alAbrir)
+                        }
+                        Seccion("Próximas audiencias") {
+                            if (proximas.isEmpty()) {
+                                EstadoVacio("No hay audiencias programadas", icono = Iconos.Agenda, detalle = "Aparecerán aquí cuando las programes.")
+                            } else {
+                                Lista {
+                                    for (a in proximas) {
+                                        Row(Modifier.fillMaxWidth().clickable { alAbrir(a.expedienteId) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f)) {
                                                 Text(
-                                                    " · ${a.modalidad.valor} · ${a.estado.valor}${a.lugar?.let { " · $it" } ?: ""}",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = ExpeditaTema.colores.grafito,
+                                                    "${fecha(a.fecha)}${a.hora?.let { " · $it" } ?: ""} — Audiencia de ${a.tipo.texto.lowercase()}",
+                                                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                                                 )
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Mono(etiquetaExp(d.expPorId[a.expedienteId]), color = ExpeditaTema.colores.grafito)
+                                                    Text(
+                                                        " · ${a.modalidad.valor} · ${a.estado.valor}${a.lugar?.let { " · $it" } ?: ""}",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = ExpeditaTema.colores.grafito,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                }
                                             }
+                                            items.firstOrNull { it.uid == "a-${a.id}" }?.let { ev ->
+                                                BotonTexto("Google Calendar", { uri.openUri(enlaceGoogleCalendar(ev.aEvento())) })
+                                            }
+                                            BotonTexto("Editar", { editando = a })
                                         }
-                                        items.firstOrNull { it.uid == "a-${a.id}" }?.let { ev ->
-                                            BotonTexto("Google Calendar", { uri.openUri(enlaceGoogleCalendar(ev.aEvento())) })
-                                        }
-                                        BotonTexto("Editar", { editando = a })
+                                        Separador()
                                     }
-                                    Separador()
                                 }
                             }
                         }
                     }
-                }
-            }
+                } },
+            )
         }
     }
     if (suscribir) SuscribirCalendario(alCerrar = { suscribir = false })
     editando?.let { DialogoAudiencia(alCerrar = { editando = null }, existente = it) }
 }
 
+@Composable
+private fun Leyenda() {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (c in Clase.entries) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(estilo(c).first))
+                Text(c.leyenda, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
+            Text("Día inhábil", style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Calendario(d: Datos, items: List<ItemDia>, primero: LocalDate, estado: AgendaEstado, alAbrir: (String) -> Unit) {
-    val amplio = LocalAnchoAmplio.current
+private fun Calendario(d: Datos, items: List<ItemDia>, ancla: LocalDate, lunes: LocalDate, vista: VistaCalendario, alAbrir: (String) -> Unit) {
     val porDia = remember(items) { items.groupBy { it.fecha } }
-    val desplazamiento = (diaSemana(primero) + 6) % 7 // lunes = 0
-    val inicio = sumarDias(primero, -desplazamiento)
-    val dias = List(42) { sumarDias(inicio, it) }
-    val delMes = dias.filter { it.month == primero.month && it.year == primero.year && (porDia[it]?.isNotEmpty() == true || !d.calendario.esHabil(it)) }
+    val primero = LocalDate(ancla.year, ancla.month, 1)
 
-    pe.expedita.ui.componentes.Tarjeta {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(mes(primero), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold))
-            IconButton({ estado.mover(-1) }) { Icon(Iconos.Izquierda, contentDescription = "Mes anterior") }
-            BotonContorno("Hoy", { estado.hoy() })
-            IconButton({ estado.mover(1) }) { Icon(Iconos.Derecha, contentDescription = "Mes siguiente") }
-        }
-        if (amplio) {
-            Row(Modifier.fillMaxWidth()) {
-                for (n in listOf("Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom")) {
-                    Text(n, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = ExpeditaTema.colores.grafito, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                }
-            }
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).border(BorderStroke(1.dp, ExpeditaTema.colores.linea), RoundedCornerShape(8.dp))) {
-                for (semana in dias.chunked(7)) {
-                    Row(Modifier.fillMaxWidth()) {
-                        for (f in semana) Celda(d, f, f.month == primero.month, porDia[f].orEmpty(), alAbrir, Modifier.weight(1f))
-                    }
-                }
-            }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (delMes.isEmpty()) Text("Sin eventos este mes.", style = MaterialTheme.typography.bodyMedium, color = ExpeditaTema.colores.grafito)
-                for (f in delMes) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row {
-                            Text(
-                                fechaLarga(f),
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                color = if (f == d.hoy) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                            )
-                            d.calendario.motivoInhabil(f)?.let {
-                                Text("  ($it)", style = MaterialTheme.typography.labelSmall, color = ExpeditaTema.colores.grafito)
-                            }
+    if (vista == VistaCalendario.LISTA || vista == VistaCalendario.SEMANA && esCompactoOMedio()) {
+        // Lista agrupada por día: el mes, o los siete días de la semana.
+        val dias = if (vista == VistaCalendario.SEMANA) List(7) { sumarDias(lunes, it) }
+        else List(42) { sumarDias(primero, -((diaSemana(primero) + 6) % 7) + it) }
+            .filter { it.month == primero.month && it.year == primero.year && (porDia[it]?.isNotEmpty() == true || !d.calendario.esHabil(it)) }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (dias.isEmpty()) EstadoVacio("Sin eventos este mes", icono = Iconos.Agenda, detalle = "Los plazos, audiencias y visitas aparecerán aquí.")
+            for (f in dias) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row {
+                        Text(
+                            fechaLarga(f),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = if (f == d.hoy) ExpeditaTema.colores.sello else MaterialTheme.colorScheme.onSurface,
+                        )
+                        d.calendario.motivoInhabil(f)?.let {
+                            Text("  ($it)", style = MaterialTheme.typography.labelSmall, color = ExpeditaTema.colores.grafito)
                         }
-                        for (i in porDia[f].orEmpty()) EventoChip(i, alAbrir, Modifier.fillMaxWidth(), compacto = false)
                     }
+                    for (i in porDia[f].orEmpty()) EventoChip(i, alAbrir, Modifier.fillMaxWidth(), compacto = false)
                 }
             }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (c in Clase.entries) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(estilo(c).first))
-                    Text(c.leyenda, style = MaterialTheme.typography.labelSmall)
-                }
+        return
+    }
+    val semanas = if (vista == VistaCalendario.SEMANA) listOf(List(7) { sumarDias(lunes, it) })
+    else List(42) { sumarDias(primero, -((diaSemana(primero) + 6) % 7) + it) }.chunked(7).filter { s -> s.any { it.month == primero.month } }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth()) {
+            for (n in listOf("Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom")) {
+                Text(n, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = ExpeditaTema.colores.grafito, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
-                Text("Día inhábil", style = MaterialTheme.typography.labelSmall)
+        }
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).border(BorderStroke(1.dp, ExpeditaTema.colores.linea), RoundedCornerShape(8.dp))) {
+            for (semana in semanas) {
+                Row(Modifier.fillMaxWidth()) {
+                    for (f in semana) Celda(d, f, vista == VistaCalendario.SEMANA || f.month == primero.month, porDia[f].orEmpty(), alAbrir, Modifier.weight(1f), alto = if (vista == VistaCalendario.SEMANA) 240.dp else 96.dp)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun Celda(d: Datos, f: LocalDate, delMes: Boolean, lista: List<ItemDia>, alAbrir: (String) -> Unit, modifier: Modifier) {
+private fun esCompactoOMedio(): Boolean = LocalClaseAncho.current <= ClaseAncho.MEDIO
+
+@Composable
+private fun Celda(d: Datos, f: LocalDate, delMes: Boolean, lista: List<ItemDia>, alAbrir: (String) -> Unit, modifier: Modifier, alto: androidx.compose.ui.unit.Dp = 96.dp) {
     val inhabil = !d.calendario.esHabil(f)
     val motivo = d.calendario.motivoInhabil(f)
     val fondo = when {
@@ -307,7 +337,7 @@ private fun Celda(d: Datos, f: LocalDate, delMes: Boolean, lista: List<ItemDia>,
         else -> Color.Transparent
     }
     Column(
-        modifier.heightIn(min = 96.dp).background(fondo).border(0.5.dp, ExpeditaTema.colores.linea).padding(6.dp),
+        modifier.heightIn(min = alto).background(fondo).border(0.5.dp, ExpeditaTema.colores.linea).padding(6.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {

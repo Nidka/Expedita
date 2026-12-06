@@ -41,6 +41,9 @@ class SinoeEstado(private val estudio: EstudioEnVivo, private val avisar: (Strin
 
     val configurado: Boolean get() = credenciales() != null
 
+    /** La primera revisión automática (al entrar) es silenciosa: basta la insignia del menú. */
+    private var primeraAutomatica = true
+
     suspend fun revisar(manual: Boolean = false) {
         val (url, clave) = credenciales() ?: return
         if (revisando) return
@@ -49,7 +52,9 @@ class SinoeEstado(private val estudio: EstudioEnVivo, private val avisar: (Strin
             val r = importarAvisosSinoe(estudio.c, estudio.c.gmail.mensajes(url, clave))
             ultimoResultado = r
             error = null
-            if (r.nuevas.isNotEmpty()) {
+            val silenciosa = !manual && primeraAutomatica
+            if (!manual) primeraAutomatica = false
+            if (r.nuevas.isNotEmpty() && !silenciosa) {
                 avisar(
                     (if (r.nuevas.size == 1) "Llegó 1 aviso del SINOE" else "Llegaron ${r.nuevas.size} avisos del SINOE") +
                         ". Ya están en la bandeja: define el plazo de cada uno.",

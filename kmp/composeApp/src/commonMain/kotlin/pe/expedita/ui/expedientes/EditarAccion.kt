@@ -29,7 +29,8 @@ import pe.expedita.ui.LocalAvisar
 import pe.expedita.ui.LocalEstudio
 import pe.expedita.ui.componentes.CampoFecha
 import pe.expedita.ui.componentes.CasillaTexto
-import pe.expedita.ui.componentes.DialogoForm
+import pe.expedita.ui.componentes.FilaCampos
+import pe.expedita.ui.componentes.PanelFormulario
 import pe.expedita.ui.componentes.Selector
 
 /** Corrige una acción ya registrada (EditarAccion.tsx, RF-13). */
@@ -82,20 +83,24 @@ fun EditarAccion(accion: Accion, alCerrar: () -> Unit) {
         }
     }
 
-    DialogoForm(
-        "Editar acción",
-        alCerrar,
-        "Los cambios quedan registrados en el historial de auditoría.",
-        pie = {
-            BotonTexto("Cancelar", alCerrar)
-            BotonPrimario(if (guardando) "Guardando…" else "Guardar cambios", ::guardar, habilitado = !guardando)
-        },
+    PanelFormulario(
+        abierto = true,
+        titulo = "Editar acción",
+        alCerrar = { if (!guardando) alCerrar() },
+        guardarTexto = if (guardando) "Guardando…" else "Guardar cambios",
+        guardarHabilitado = !guardando && fecha != null,
+        alGuardar = ::guardar,
     ) {
-        CampoFecha(fecha, { fecha = it }, "Fecha", Modifier.fillMaxWidth())
-        Selector("Tipo", tipo, TIPOS_ACCION, { it.texto }, Modifier.fillMaxWidth()) { tipo = it }
+        Text("Los cambios quedan registrados en el historial de auditoría.", style = MaterialTheme.typography.bodySmall, color = ExpeditaTema.colores.sello)
+        FilaCampos {
+            CampoFecha(fecha, { fecha = it }, "Fecha", Modifier.fillMaxWidth())
+            Selector("Tipo", tipo, TIPOS_ACCION, { it.texto }, Modifier.fillMaxWidth()) { tipo = it }
+        }
         CampoTextoLargo(descripcion, { descripcion = it }, "Detalle", minLineas = 3)
-        CampoTexto(responsable, { responsable = it }, "Responsable", Modifier.fillMaxWidth())
-        CampoTexto(cargo, { cargo = it }, "N.° de cargo (opcional)", Modifier.fillMaxWidth())
+        FilaCampos {
+            CampoTexto(responsable, { responsable = it }, "Responsable", Modifier.fillMaxWidth())
+            CampoTexto(cargo, { cargo = it }, "N.° de cargo (opcional)", Modifier.fillMaxWidth())
+        }
         CampoTexto(proxima, { proxima = it }, "Próxima acción (opcional)", Modifier.fillMaxWidth())
         CampoFecha(proximaFecha, { proximaFecha = it }, "Fecha límite", Modifier.fillMaxWidth(), opcional = true)
         if (proxima.isNotBlank()) CasillaTexto(cumplida, { cumplida = it }, "La próxima acción ya se cumplió")

@@ -51,6 +51,14 @@ import pe.expedita.ui.LocalEstudio
 import pe.expedita.ui.componentes.CampoFecha
 import pe.expedita.ui.componentes.CasillaTexto
 import pe.expedita.ui.componentes.EncabezadoPagina
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import pe.expedita.ui.componentes.BotonPrimario
+import pe.expedita.ui.expedientes.MasOpciones
+import pe.expedita.ui.tema.tweenCorto
 import pe.expedita.ui.componentes.Pagina
 import pe.expedita.ui.componentes.Selector
 import pe.expedita.ui.componentes.Tarjeta
@@ -150,16 +158,20 @@ fun PantallaCalculadora(alRegistrarNotificacion: () -> Unit) {
                                 }
                             }
                             CampoFecha(notificada, { notificada = it }, "Fecha de notificación", Modifier.fillMaxWidth())
-                            CasillaTexto(casilla, { casilla = it }, "Notificada por casilla electrónica (surte efecto al 2.º día hábil)")
+                            MasOpciones(inicialAbierto = !casilla) {
+                                CasillaTexto(casilla, { casilla = it }, "Notificada por casilla electrónica (surte efecto al 2.º día hábil)")
+                            }
                         }
                     }
-                    Column(Modifier.widthIn(min = 300.dp, max = 520.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    Column(Modifier.widthIn(min = 300.dp, max = 520.dp).animateContentSize(tweenCorto()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                         if (r == null) {
                             Text("Indica la fecha de notificación.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         } else {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("Vence el", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(fechaLarga(r.vencimiento), style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold))
+                                AnimatedContent(r.vencimiento, transitionSpec = { fadeIn(tweenCorto()) togetherWith fadeOut(tweenCorto()) }, label = "vence") { v ->
+                                    Text(fechaLarga(v), style = MaterialTheme.typography.headlineMedium)
+                                }
                                 Vence(r.vencimiento, d.hoy, d.calendario.habilesEntre(d.hoy, r.vencimiento))
                             }
                             val pasos = listOf("Notificación" to r.notificacion) + (if (casilla) listOf("Surte efecto" to r.efecto) else emptyList()) + listOf("Vencimiento" to r.vencimiento)
@@ -191,7 +203,7 @@ fun PantallaCalculadora(alRegistrarNotificacion: () -> Unit) {
                                 }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                BotonContorno("Copiar cómputo", { portapapeles.setText(AnnotatedString(texto)); avisar("Cómputo copiado") })
+                                BotonPrimario("Copiar cómputo", { portapapeles.setText(AnnotatedString(texto)); avisar("Cómputo copiado") })
                                 BotonTexto("Registrar notificación", alRegistrarNotificacion)
                             }
                         }

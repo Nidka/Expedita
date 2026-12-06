@@ -52,3 +52,5 @@ actual fun seleccionarArchivo(extensiones: String, alElegir: (nombre: String, by
 }
 
 actual fun rutaInicial(): String = RegistroEnlacesIos.ruta
+
+actual fun prefiereReducirMovimiento(): Boolean = false

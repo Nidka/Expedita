@@ -53,6 +53,23 @@ import pe.expedita.ui.RutaRegistrar
 import pe.expedita.ui.componentes.EncabezadoPagina
 import pe.expedita.ui.componentes.CampoFechaTexto
 import pe.expedita.ui.bandeja.ImportarWhatsApp
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import pe.expedita.ui.anchoMaximo
+import pe.expedita.ui.esCompacto
+import pe.expedita.ui.margenLateral
+import pe.expedita.ui.componentes.AccionMenu
+import pe.expedita.ui.componentes.FilaCampos
+import pe.expedita.ui.componentes.Seccion
+import pe.expedita.ui.expedientes.MasOpciones
+import pe.expedita.ui.tema.tweenCorto
 import pe.expedita.ui.componentes.Pagina
 import pe.expedita.ui.componentes.Selector
 import pe.expedita.ui.componentes.Tarjeta
@@ -62,6 +79,12 @@ import pe.expedita.ui.leerFecha
 import pe.expedita.ui.partes
 
 private const val CLAVE_RESPONSABLE = "expedita.responsable"
+
+private val ACCIONES_FRECUENTES = listOf(
+    "Presenté escrito" to "Presenté escrito.",
+    "Revisé en mesa de partes" to "Revisé en mesa de partes.",
+    "Audiencia realizada" to "Audiencia realizada.",
+)
 
 data class FormAccion(
     val expedienteId: Id? = null,
@@ -188,159 +211,154 @@ fun PantallaRegistrar(ruta: RutaRegistrar, alTerminar: (Id) -> Unit, alCancelar:
     val exp = f.expedienteId?.let { d.expPorId[it] }
     var whatsapp by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-        Pagina {
-            Column(Modifier.padding(bottom = 32.dp)) {
-                EncabezadoPagina(
-                    "Registrar acción",
-                    estado.notificacionAsunto?.let { "Atiende la notificación «$it»" } ?: "Escritos, visitas, llamadas y revisiones del CEJ",
-                    acciones = if (ruta.notificacionId == null) ({ BotonContorno("Importar de WhatsApp", { whatsapp = true }) }) else null,
-                    ayuda = "registrar",
-                )
-                if (whatsapp) ImportarWhatsApp(alCerrar = { whatsapp = false })
-                Tarjeta(Modifier.widthIn(max = 760.dp)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        // Expediente
-                        if (exp != null) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("Expediente", style = MaterialTheme.typography.labelMedium, color = ExpeditaTema.colores.grafito)
-                                    Text(etiquetaExp(exp), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium))
-                                    Text(partes(exp), style = MaterialTheme.typography.bodySmall, color = ExpeditaTema.colores.grafito)
-                                }
-                                if (ruta.notificacionId == null) BotonTexto("Cambiar", { estado.elegirExpediente(null) })
-                            }
-                        } else {
-                            CampoTexto(
-                                f.busqueda,
-                                estado::buscar,
-                                "Expediente",
-                                Modifier.fillMaxWidth(),
-                                placeholder = "Busca por código, número o cliente",
-                                error = f.errores["exp"],
-                            )
-                            val q = f.busqueda.trim().lowercase()
-                            if (q.isNotEmpty()) {
-                                val res = d.expedientes.filter {
-                                    listOf(it.codigo, it.numero, it.cliente, it.demandante, it.demandado).joinToString(" ") { s -> s ?: "" }.lowercase().contains(q)
-                                }.take(6)
-                                if (res.isEmpty()) Text("Ningún expediente coincide.", style = MaterialTheme.typography.bodySmall, color = ExpeditaTema.colores.grafito)
-                                for (e in res) {
-                                    Column(Modifier.fillMaxWidth().clickable { estado.elegirExpediente(e.id) }.padding(vertical = 6.dp)) {
-                                        Text(etiquetaExp(e), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium))
-                                        Text(partes(e), style = MaterialTheme.typography.bodySmall, color = ExpeditaTema.colores.grafito)
+    if (whatsapp) ImportarWhatsApp(alCerrar = { whatsapp = false })
+    val guardar: () -> Unit = {
+        scope.launch {
+            val r = estado.enviar()
+            r.onSuccess { id ->
+                avisar("Acción registrada")
+                alTerminar(id)
+            }.onFailure { e ->
+                if (e.message != null) avisar(e.message!!)
+            }
+        }
+    }
+    val x = ExpeditaTema.colores
+
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+            Pagina {
+                Column(Modifier.widthIn(max = 760.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                    EncabezadoPagina(
+                        "Registrar acción",
+                        estado.notificacionAsunto?.let { "Atiende la notificación «$it»" } ?: "Escritos, visitas, llamadas y revisiones del CEJ",
+                        accionesSecundarias = if (ruta.notificacionId == null) listOf(AccionMenu("Importar de WhatsApp", { whatsapp = true })) else emptyList(),
+                        ayuda = "registrar",
+                    )
+
+                    Seccion("Expediente") {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.animateContentSize(tweenCorto())) {
+                            if (exp != null) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(etiquetaExp(exp), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+                                        Text(partes(exp), style = MaterialTheme.typography.bodySmall, color = x.grafito, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     }
-                                    HorizontalDivider()
+                                    if (ruta.notificacionId == null) BotonTexto("Cambiar", { estado.elegirExpediente(null) })
+                                }
+                            } else {
+                                CampoTexto(
+                                    f.busqueda,
+                                    estado::buscar,
+                                    "Expediente",
+                                    Modifier.fillMaxWidth(),
+                                    placeholder = "Busca por código, número o cliente",
+                                    error = f.errores["exp"],
+                                )
+                                val q = f.busqueda.trim().lowercase()
+                                if (q.isNotEmpty()) {
+                                    val res = d.expedientes.filter {
+                                        listOf(it.codigo, it.numero, it.cliente, it.demandante, it.demandado).joinToString(" ") { s -> s ?: "" }.lowercase().contains(q)
+                                    }.take(6)
+                                    if (res.isEmpty()) Text("Ningún expediente coincide.", style = MaterialTheme.typography.bodySmall, color = x.grafito)
+                                    for (e in res) {
+                                        Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { estado.elegirExpediente(e.id) }.padding(vertical = 6.dp)) {
+                                            Text(etiquetaExp(e), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
+                                            Text(partes(e), style = MaterialTheme.typography.bodySmall, color = x.grafito, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                        HorizontalDivider(color = x.linea)
+                                    }
                                 }
                             }
                         }
+                    }
 
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            CampoFechaTexto(
-                                f.fecha,
-                                estado::fecha,
-                                "Fecha",
-                                Modifier.widthIn(min = 180.dp, max = 240.dp),
-                                error = f.errores["fecha"],
-                                maximo = d.hoy,
-                            )
-                            Selector("Tipo de acción", f.tipo, TIPOS_ACCION, { it.texto }, Modifier.widthIn(min = 240.dp, max = 420.dp), alElegir = estado::tipo)
-                        }
-
-                        CampoTextoLargo(f.descripcion, estado::descripcion, "Detalle", placeholder = "Ej.: Se presentó escrito solicitando se expida sentencia.", minLineas = 3, error = f.errores["descripcion"])
-                        val frases = FRASES_POR_TIPO[f.tipo].orEmpty()
-                        if (frases.isNotEmpty()) {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                for (fr in frases) ChipFiltro(fr, false, { estado.agregarFrase(fr) })
+                    Seccion("Qué hiciste") {
+                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            FilaCampos {
+                                CampoFechaTexto(f.fecha, estado::fecha, "Fecha", Modifier.fillMaxWidth(), error = f.errores["fecha"], maximo = d.hoy)
+                                Selector("Tipo de acción", f.tipo, TIPOS_ACCION, { it.texto }, Modifier.fillMaxWidth(), alElegir = estado::tipo)
                             }
-                        }
-
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            CampoTexto(
-                                f.responsable,
-                                estado::responsable,
-                                "Responsable",
-                                Modifier.widthIn(min = 220.dp, max = 340.dp),
-                                error = f.errores["responsable"],
-                                ayuda = "Se recuerda en este dispositivo.",
-                            )
-                            CampoTexto(f.cargo, estado::cargo, "N.° de cargo o ingreso (opcional)", Modifier.widthIn(min = 220.dp, max = 340.dp), mono = true)
-                        }
-
-                        val etapas = exp?.let { VIAS[it.via]?.etapas }.orEmpty()
-                        Selector(
-                            if (exp?.etapa != null) "Etapa después de esta acción (actual: ${exp.etapa})" else "Etapa después de esta acción",
-                            f.etapa,
-                            listOf("") + etapas,
-                            { it.ifEmpty { "Sin cambio" } },
-                            Modifier.widthIn(max = 520.dp),
-                            habilitado = exp != null,
-                            alElegir = estado::etapa,
-                        )
-
-                        HorizontalDivider()
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            Text("Próxima acción", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold))
-                            if (!f.proximaManual && f.propuestaDias != null) {
-                                Text(
-                                    "Propuesta según el tipo (${f.propuestaDias} ${if (f.propuestaDias == 1) "día hábil" else "días hábiles"}). ",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = ExpeditaTema.colores.grafito,
+                            CampoTextoLargo(f.descripcion, estado::descripcion, "Detalle", placeholder = "Ej.: Se presentó escrito solicitando se expida sentencia.", minLineas = 3, error = f.errores["descripcion"], validar = { if (it.isBlank()) "Cuéntame qué se hizo." else null })
+                            if (exp != null) {
+                                // Acciones frecuentes sobre este expediente: un toque rellena el detalle (si ya hay texto, se agrega).
+                                Text("Lo más frecuente", style = MaterialTheme.typography.labelMedium, color = ExpeditaTema.colores.grafito)
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                                    for ((corto, frase) in ACCIONES_FRECUENTES) ChipFiltro(corto, f.descripcion.trim() == frase, { estado.agregarFrase(frase) })
+                                }
+                            }
+                            val frases = FRASES_POR_TIPO[f.tipo].orEmpty()
+                            if (frases.isNotEmpty()) {
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                                    for (fr in frases) ChipFiltro(fr, false, { estado.agregarFrase(fr) })
+                                }
+                            }
+                            CampoTexto(f.responsable, estado::responsable, "Responsable", Modifier.fillMaxWidth(), error = f.errores["responsable"], ayuda = "Se recuerda en este dispositivo.", validar = { if (it.isBlank()) "Indica quién lo hizo." else null })
+                            MasOpciones(inicialAbierto = f.cargo.isNotEmpty() || f.etapa.isNotEmpty()) {
+                                CampoTexto(f.cargo, estado::cargo, "N.° de cargo o ingreso (opcional)", Modifier.fillMaxWidth(), mono = true)
+                                val etapas = exp?.let { VIAS[it.via]?.etapas }.orEmpty()
+                                Selector(
+                                    if (exp?.etapa != null) "Etapa después de esta acción (actual: ${exp.etapa})" else "Etapa después de esta acción",
+                                    f.etapa,
+                                    listOf("") + etapas,
+                                    { it.ifEmpty { "Sin cambio" } },
+                                    Modifier.fillMaxWidth(),
+                                    habilitado = exp != null,
+                                    alElegir = estado::etapa,
                                 )
-                                BotonTexto("Quitar", estado::quitarPropuesta)
                             }
                         }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            CampoTexto(
-                                f.proxima,
-                                estado::proxima,
-                                "¿Qué sigue? (opcional)",
-                                Modifier.widthIn(min = 260.dp, max = 420.dp),
-                                placeholder = "Ej.: Revisar CEJ",
-                                error = f.errores["proxima"],
-                            )
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    }
+
+                    Seccion("Qué sigue") {
+                        Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.animateContentSize(tweenCorto())) {
+                            if (!f.proximaManual && f.propuestaDias != null) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        "Propuesta según el tipo (${f.propuestaDias} ${if (f.propuestaDias == 1) "día hábil" else "días hábiles"}).",
+                                        Modifier.weight(1f),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = x.sello,
+                                    )
+                                    BotonTexto("Quitar", estado::quitarPropuesta)
+                                }
+                            }
+                            FilaCampos {
+                                CampoTexto(f.proxima, estado::proxima, "¿Qué sigue? (opcional)", Modifier.fillMaxWidth(), placeholder = "Ej.: Revisar CEJ", error = f.errores["proxima"])
                                 CampoFechaTexto(
                                     f.proximaFecha,
                                     estado::proximaFecha,
                                     "Fecha límite",
-                                    Modifier.widthIn(min = 180.dp, max = 240.dp),
+                                    Modifier.fillMaxWidth(),
                                     error = f.errores["proximaFecha"],
                                     ayuda = if (f.proximaFecha.isBlank()) "Atajos en días hábiles" else null,
                                     opcional = true,
                                 )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    for (n in listOf(5, 10, 15)) BotonContorno("+$n hábiles", { estado.sumarHabiles(n) })
-                                }
                             }
-                        }
-
-                        Text(
-                            "Al guardar, las próximas acciones abiertas de este expediente se marcan como cumplidas" +
-                                (if (ruta.notificacionId != null) " y la notificación queda atendida." else "."),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = ExpeditaTema.colores.grafito,
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            BotonPrimario(
-                                if (f.guardando) "Guardando…" else "Registrar acción",
-                                habilitado = !f.guardando,
-                                alPulsar = {
-                                    scope.launch {
-                                        val r = estado.enviar()
-                                        r.onSuccess { id ->
-                                            avisar("Acción registrada")
-                                            alTerminar(id)
-                                        }.onFailure { e ->
-                                            if (e.message != null) avisar(e.message!!)
-                                        }
-                                    }
-                                },
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                for (n in listOf(5, 10, 15)) BotonContorno("+$n hábiles", { estado.sumarHabiles(n) })
+                            }
+                            Text(
+                                "Al guardar, las próximas acciones abiertas de este expediente se marcan como cumplidas" +
+                                    (if (ruta.notificacionId != null) " y la notificación queda atendida." else "."),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = x.sello,
                             )
-                            BotonTexto("Cancelar", alCancelar)
                         }
                     }
                 }
+            }
+        }
+        // Barra fija abajo: Cancelar y Guardar.
+        HorizontalDivider(color = x.linea)
+        Box(Modifier.fillMaxWidth().background(x.hoja).navigationBarsPadding(), contentAlignment = Alignment.TopCenter) {
+            Row(
+                Modifier.widthIn(max = anchoMaximo()).fillMaxWidth().padding(horizontal = margenLateral(), vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, if (esCompacto()) Alignment.CenterHorizontally else Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BotonContorno("Cancelar", alCancelar, if (esCompacto()) Modifier.weight(1f) else Modifier)
+                BotonPrimario(if (f.guardando) "Guardando…" else "Registrar acción", guardar, if (esCompacto()) Modifier.weight(1f) else Modifier, habilitado = !f.guardando)
             }
         }
     }

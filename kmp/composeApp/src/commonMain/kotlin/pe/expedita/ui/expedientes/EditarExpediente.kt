@@ -2,6 +2,7 @@ package pe.expedita.ui.expedientes
 
 import pe.expedita.ui.componentes.CampoTextoLargo
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import pe.expedita.ui.tema.ExpeditaTema
 import pe.expedita.ui.componentes.BotonContorno
@@ -24,7 +25,8 @@ import pe.expedita.domain.plazos.VIAS
 import pe.expedita.domain.plazos.ViaId
 import pe.expedita.ui.LocalAvisar
 import pe.expedita.ui.LocalEstudio
-import pe.expedita.ui.componentes.DialogoForm
+import pe.expedita.ui.componentes.FilaCampos
+import pe.expedita.ui.componentes.PanelFormulario
 import pe.expedita.ui.componentes.Selector
 
 /** «Editar datos» de la ficha (EditarExpediente de FichaExpediente.tsx). Cambiar la materia lo mueve de carpeta. */
@@ -88,15 +90,15 @@ fun EditarExpediente(exp: Expediente, alCerrar: () -> Unit) {
     fun texto(valor: String, alCambiar: (String) -> Unit, etiqueta: String) =
         CampoTexto(valor, alCambiar, etiqueta, Modifier.fillMaxWidth())
 
-    DialogoForm(
-        "Editar expediente",
-        alCerrar,
-        "Cambia la materia para moverlo de carpeta.",
-        pie = {
-            BotonTexto("Cancelar", alCerrar)
-            BotonPrimario(if (guardando) "Guardando…" else "Guardar cambios", ::guardar, habilitado = !guardando)
-        },
+    PanelFormulario(
+        abierto = true,
+        titulo = "Editar expediente",
+        alCerrar = { if (!guardando) alCerrar() },
+        guardarTexto = if (guardando) "Guardando…" else "Guardar cambios",
+        guardarHabilitado = !guardando,
+        alGuardar = ::guardar,
     ) {
+        Text("Cambia la materia para moverlo de carpeta.", style = MaterialTheme.typography.bodySmall, color = ExpeditaTema.colores.sello)
         texto(codigo, { codigo = it }, "Código interno")
         CampoTexto(
             materia, { materia = it }, "Materia (carpeta)", Modifier.fillMaxWidth(),
@@ -107,12 +109,18 @@ fun EditarExpediente(exp: Expediente, alCerrar: () -> Unit) {
             if (etapa !in (VIAS[v]?.etapas ?: emptyList())) etapa = ""
         }
         Selector("Etapa", etapa, listOf("") + (VIAS[via]?.etapas ?: emptyList()), { it.ifEmpty { "Sin etapa" } }, Modifier.fillMaxWidth()) { etapa = it }
-        texto(cliente, { cliente = it }, "Cliente")
-        texto(demandante, { demandante = it }, "Demandante")
-        texto(demandado, { demandado = it }, "Demandado")
-        texto(organo, { organo = it }, "Juzgado / órgano")
-        texto(especialista, { especialista = it }, "Especialista")
-        texto(distrito, { distrito = it }, "Distrito judicial")
+        FilaCampos {
+            texto(cliente, { cliente = it }, "Cliente")
+            texto(organo, { organo = it }, "Juzgado / órgano")
+        }
+        FilaCampos {
+            texto(demandante, { demandante = it }, "Demandante")
+            texto(demandado, { demandado = it }, "Demandado")
+        }
+        FilaCampos {
+            texto(especialista, { especialista = it }, "Especialista")
+            texto(distrito, { distrito = it }, "Distrito judicial")
+        }
         texto(actuacion, { actuacion = it }, "Actuación pendiente")
         texto(estadoProceso, { estadoProceso = it }, "Estado del proceso (cuadro)")
         CampoTextoLargo(notas, { notas = it }, "Notas", minLineas = 3)

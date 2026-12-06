@@ -24,6 +24,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import pe.expedita.domain.calcularPanel
+import pe.expedita.domain.lunesDe
+import pe.expedita.domain.shared.diferenciaDias
+import pe.expedita.domain.shared.sumarDias
+import pe.expedita.ui.componentes.ConEsqueleto
+import pe.expedita.ui.componentes.EsqueletoPanel
+import pe.expedita.ui.componentes.Sparkline
+import pe.expedita.ui.componentes.TuSemana
 import pe.expedita.domain.DatosReporte
 import pe.expedita.ui.LocalAnchoAmplio
 import pe.expedita.ui.LocalEstudio
@@ -32,7 +39,6 @@ import pe.expedita.ui.componentes.EncabezadoPagina
 import pe.expedita.ui.componentes.EstadoVacio
 import pe.expedita.ui.componentes.Mono
 import pe.expedita.ui.componentes.Pagina
-import pe.expedita.ui.componentes.Pose
 import pe.expedita.ui.componentes.Separador
 import pe.expedita.ui.componentes.Tarjeta
 import pe.expedita.ui.fecha
@@ -44,7 +50,7 @@ import pe.expedita.ui.reportes.Grafico
 import pe.expedita.ui.reportes.TablaSimple
 import pe.expedita.ui.tema.ExpeditaTema
 
-private class Kpi(val etiqueta: String, val valor: Int, val nota: String? = null, val a: String, val alerta: Boolean = false)
+private class Kpi(val etiqueta: String, val valor: Int, val nota: String? = null, val a: String, val alerta: Boolean = false, val tendencia: List<Int>? = null)
 
 /**
  * Panel: el estado de la cartera del estudio de un vistazo (Panel.tsx).
@@ -61,7 +67,17 @@ fun PantallaPanel(alAbrirExpediente: (String) -> Unit, alIr: (String) -> Unit) {
         calcularPanel(DatosReporte(d.acciones, d.notificaciones, d.audiencias, d.expedientes), d.contexto, d.ultimaAccion)
     }
     val i = p.indicadores
+    // Tendencia de 8 semanas: acciones registradas (del propio Panel) y audiencias por semana (de las fechas de audiencias).
+    // Las demás métricas son fotos del día y no tienen historial, por eso no llevan línea.
+    val accionesSemanales = remember(p) { p.semanas.takeLast(8).map { it.n } }
+    val audienciasSemanales = remember(d.audiencias, d.hoy) {
+        val inicio = sumarDias(lunesDe(d.hoy), -7 * 7)
+        val cuenta = IntArray(8)
+        for (a in d.audiencias) { val k = diferenciaDias(inicio, a.fecha); if (k >= 0) { val s = k / 7; if (s < 8) cuenta[s]++ } }
+        cuenta.toList()
+    }
 
+    ConEsqueleto(d.cargando, { EsqueletoPanel() }) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         Pagina {
             Column(Modifier.padding(bottom = 32.dp)) {
@@ -69,8 +85,7 @@ fun PantallaPanel(alAbrirExpediente: (String) -> Unit, alIr: (String) -> Unit) {
                     EncabezadoPagina("Panel", ayuda = "panel")
                     EstadoVacio(
                         "Aún no hay expedientes activos",
-                        Pose.LIBROS,
-                        texto = "Carga el cuadro de Excel o agrega expedientes y aquí verás el estado de la cartera.",
+                        detalle = "Carga el cuadro de Excel o agrega expedientes y aquí verás el estado de la cartera.",
                     )
                     return@Column
                 }
@@ -78,7 +93,7 @@ fun PantallaPanel(alAbrirExpediente: (String) -> Unit, alIr: (String) -> Unit) {
 
                 val kpis = listOf(
                     Kpi("Expedientes activos", i.activos, a = "/expedientes"),
-                    Kpi("Impulsados en 30 días", i.impulsados30, i.porcentajeImpulsados?.let { "$it% de los activos" }, "/reportes"),
+                    Kpi("Impulsados en 30 días", i.impulsados30, i.porcentajeImpulsados?.let { "$it% de los activos" }, "/reportes", tendencia = accionesSemanales),
                     Kpi("Sin movimiento", i.sinMovimiento, "Más de ${d.config.diasSinMovimiento} días", "/expedientes", i.sinMovimiento > 0),
                     Kpi(
                         "Plazos esta semana",
@@ -87,7 +102,7 @@ fun PantallaPanel(alAbrirExpediente: (String) -> Unit, alIr: (String) -> Unit) {
                         "/bandeja",
                         i.vencidos > 0,
                     ),
-                    Kpi("Audiencias en 30 días", i.audiencias30, a = "/agenda"),
+                    Kpi("Audiencias en 30 días", i.audiencias30, a = "/agenda", tendencia = audienciasSemanales),
                 )
                 FlowRow(Modifier.fillMaxWidth().padding(bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     for (k in kpis) {
@@ -105,12 +120,14 @@ fun PantallaPanel(alAbrirExpediente: (String) -> Unit, alIr: (String) -> Unit) {
                                     color = if (k.alerta) ExpeditaTema.colores.advertenciaTexto else MaterialTheme.colorScheme.onSurface,
                                 )
                                 if (k.nota != null) Text(k.nota, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (k.tendencia != null) Sparkline(k.tendencia, etiqueta = "Últimas 8 semanas, ${k.etiqueta}")
                             }
                         }
                     }
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                    TuSemana(d, d.hoy)
                     Grafico(
                         "Acciones por semana",
                         "Últimas 12 semanas. Toca una barra para ver el detalle.",
@@ -192,5 +209,6 @@ fun PantallaPanel(alAbrirExpediente: (String) -> Unit, alIr: (String) -> Unit) {
                 }
             }
         }
+    }
     }
 }

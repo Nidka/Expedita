@@ -3,6 +3,7 @@ package pe.expedita.ui.componentes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +45,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
@@ -53,51 +60,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.datetime.LocalDate
-import org.jetbrains.compose.resources.painterResource
 import pe.expedita.domain.agenda.Severidad
 import pe.expedita.domain.shared.diferenciaDias
-import pe.expedita.recursos.Res
-import pe.expedita.recursos.michi_alerta
-import pe.expedita.recursos.michi_balanza
-import pe.expedita.recursos.michi_corriendo
-import pe.expedita.recursos.michi_durmiendo
-import pe.expedita.recursos.michi_enojado
-import pe.expedita.recursos.michi_espaldas
-import pe.expedita.recursos.michi_feliz
-import pe.expedita.recursos.michi_libros
-import pe.expedita.recursos.michi_martillo
-import pe.expedita.recursos.michi_pensando
-import pe.expedita.recursos.michi_saludando
-import pe.expedita.recursos.michi_sentado
 import pe.expedita.ui.fechaMuyCorta
 import pe.expedita.ui.tema.ExpeditaTema
-import androidx.compose.foundation.Image
+import pe.expedita.ui.tema.presionable
+import pe.expedita.ui.tema.anilloFoco
+import pe.expedita.ui.tema.espacioFila
+import pe.expedita.ui.tema.LocalPreferenciasAccesibilidad
+import androidx.compose.ui.text.style.TextDecoration
+import pe.expedita.ui.tema.tweenCorto
+import androidx.compose.animation.animateContentSize
+import pe.expedita.ui.tema.SimboloExpedita
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-
-/** Poses de Michi, la mascota (src/assets/michi). */
-enum class Pose { SENTADO, CORRIENDO, ENOJADO, ALERTA, SALUDANDO, DURMIENDO, FELIZ, PENSANDO, LIBROS, ESPALDAS, MARTILLO, BALANZA }
-
-@Composable
-fun Michi(pose: Pose, modifier: Modifier = Modifier, descripcion: String? = null) {
-    val recurso = when (pose) {
-        Pose.SENTADO -> Res.drawable.michi_sentado
-        Pose.CORRIENDO -> Res.drawable.michi_corriendo
-        Pose.ENOJADO -> Res.drawable.michi_enojado
-        Pose.ALERTA -> Res.drawable.michi_alerta
-        Pose.SALUDANDO -> Res.drawable.michi_saludando
-        Pose.DURMIENDO -> Res.drawable.michi_durmiendo
-        Pose.FELIZ -> Res.drawable.michi_feliz
-        Pose.PENSANDO -> Res.drawable.michi_pensando
-        Pose.LIBROS -> Res.drawable.michi_libros
-        Pose.ESPALDAS -> Res.drawable.michi_espaldas
-        Pose.MARTILLO -> Res.drawable.michi_martillo
-        Pose.BALANZA -> Res.drawable.michi_balanza
-    }
-    Image(painterResource(recurso), contentDescription = descripcion, modifier = modifier)
-}
 
 /** Contenedor de página: ancho máximo centrado y márgenes. */
 @Composable
@@ -203,7 +181,7 @@ fun Seccion(
     accion: @Composable (() -> Unit)? = null,
     contenido: @Composable () -> Unit,
 ) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier.fillMaxWidth().animateContentSize(tweenCorto()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(titulo, style = MaterialTheme.typography.titleMedium)
             if (cantidad != null) {
@@ -272,11 +250,11 @@ fun Fila(
     Row(
         modifier
             .fillMaxWidth()
-                        .then(if (alPulsar != null) Modifier.clickable(onClick = alPulsar) else Modifier),
+                        .then(if (alPulsar != null) Modifier.anilloFoco(MaterialTheme.shapes.small).presionable().clickable(onClick = alPulsar) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
-            Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.weight(1f).padding(horizontal = 16.dp, vertical = espacioFila(12.dp)),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -338,35 +316,6 @@ fun Vence(fecha: LocalDate, hoy: LocalDate, habiles: Int, modifier: Modifier = M
     }
 }
 
-/** Estado vacío con Michi, un título y un texto breve. */
-@Composable
-fun EstadoVacio(
-    titulo: String,
-    pose: Pose = Pose.PENSANDO,
-    modifier: Modifier = Modifier,
-    texto: String? = null,
-    accion: @Composable (() -> Unit)? = null,
-) {
-    Column(
-        modifier.fillMaxWidth().padding(vertical = 32.dp, horizontal = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Michi(pose, Modifier.size(96.dp))
-        Text(titulo, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-        if (texto != null) {
-            Text(
-                texto,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(max = 420.dp),
-            )
-        }
-        accion?.invoke()
-    }
-}
-
 /** Texto en monoespaciada (números de expediente). */
 /** Texto en Geist Mono (números de expediente, horas). */
 @Composable
@@ -402,9 +351,9 @@ fun <T> Selector(
         OutlinedButton(
             onClick = { abierto = true },
             enabled = habilitado,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = pe.expedita.ui.tema.altoCampo()),
             shape = MaterialTheme.shapes.small,
-            border = BorderStroke(1.dp, ExpeditaTema.colores.bordeControl),
+            border = BorderStroke(ExpeditaTema.colores.anchoBordeControl, ExpeditaTema.colores.bordeControl),
             colors = ButtonDefaults.outlinedButtonColors(containerColor = ExpeditaTema.colores.hoja),
         ) {
             Column(Modifier.weight(1f)) {
@@ -423,14 +372,14 @@ fun <T> Selector(
 
 @Composable
 fun BotonIcono(icono: ImageVector, descripcion: String, alPulsar: () -> Unit, modifier: Modifier = Modifier) {
-    IconButton(alPulsar, modifier) { Icon(icono, contentDescription = descripcion) }
+    IconButton(alPulsar, modifier.anilloFoco(CircleShape)) { Icon(icono, contentDescription = descripcion) }
 }
 
 @Composable
 fun Cargando(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize().padding(48.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Michi(Pose.CORRIENDO, Modifier.size(96.dp))
+            SimboloExpedita(Modifier.height(40.dp), color = ExpeditaTema.colores.grafito)
             Text("Abriendo tu estudio…", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         }
     }
@@ -440,17 +389,18 @@ fun Cargando(modifier: Modifier = Modifier) {
 // Botones del design system: radio 8, alto 40 dp (escritorio) / 48 dp (celular). Uno solo principal por pantalla.
 // ---------------------------------------------------------------------------------------------
 
-/** Alto táctil: 48 dp en compacto, 40 dp en el resto. */
+/** Alto táctil: 48 dp en compacto (o con «Objetivos grandes»), 40 dp en el resto. */
 @Composable
-fun altoControl() = if (pe.expedita.ui.esCompacto()) 48.dp else 40.dp
+fun altoControl() = if (pe.expedita.ui.esCompacto() || LocalPreferenciasAccesibilidad.current.objetivosGrandes) 48.dp else 40.dp
 
 @Composable
-private fun ContenidoBoton(icono: ImageVector?, texto: String) {
+private fun ContenidoBoton(icono: ImageVector?, texto: String, enlace: Boolean = false) {
     if (icono != null) {
         Icon(icono, contentDescription = null, Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
     }
-    Text(texto, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+    val subrayar = enlace && LocalPreferenciasAccesibilidad.current.subrayarEnlaces
+    Text(texto, style = MaterialTheme.typography.labelLarge, maxLines = 1, textDecoration = if (subrayar) TextDecoration.Underline else null)
 }
 
 /** Botón principal: fondo Tinta, texto Papel. */
@@ -458,7 +408,7 @@ private fun ContenidoBoton(icono: ImageVector?, texto: String) {
 fun BotonPrimario(texto: String, alPulsar: () -> Unit, modifier: Modifier = Modifier, icono: ImageVector? = null, habilitado: Boolean = true) {
     Button(
         alPulsar,
-        modifier.heightIn(min = altoControl()),
+        modifier.heightIn(min = altoControl()).anilloFoco(MaterialTheme.shapes.small).presionable(),
         enabled = habilitado,
         shape = MaterialTheme.shapes.small,
         colors = ButtonDefaults.buttonColors(containerColor = ExpeditaTema.colores.tinta, contentColor = ExpeditaTema.colores.papel),
@@ -472,11 +422,11 @@ fun BotonPrimario(texto: String, alPulsar: () -> Unit, modifier: Modifier = Modi
 fun BotonContorno(texto: String, alPulsar: () -> Unit, modifier: Modifier = Modifier, icono: ImageVector? = null, habilitado: Boolean = true) {
     OutlinedButton(
         alPulsar,
-        modifier.heightIn(min = altoControl()),
+        modifier.heightIn(min = altoControl()).anilloFoco(MaterialTheme.shapes.small).presionable(),
         enabled = habilitado,
         shape = MaterialTheme.shapes.small,
         colors = ButtonDefaults.outlinedButtonColors(containerColor = ExpeditaTema.colores.hoja, contentColor = ExpeditaTema.colores.tinta),
-        border = BorderStroke(1.dp, ExpeditaTema.colores.bordeControl),
+        border = BorderStroke(ExpeditaTema.colores.anchoBordeControl, ExpeditaTema.colores.bordeControl),
         contentPadding = PaddingValues(horizontal = 16.dp),
     ) { ContenidoBoton(icono, texto) }
 }
@@ -486,11 +436,11 @@ fun BotonContorno(texto: String, alPulsar: () -> Unit, modifier: Modifier = Modi
 fun BotonTexto(texto: String, alPulsar: () -> Unit, modifier: Modifier = Modifier, icono: ImageVector? = null, habilitado: Boolean = true) {
     TextButton(
         alPulsar,
-        modifier.heightIn(min = altoControl()),
+        modifier.heightIn(min = altoControl()).anilloFoco(MaterialTheme.shapes.small).presionable(),
         enabled = habilitado,
         shape = MaterialTheme.shapes.small,
         colors = ButtonDefaults.textButtonColors(contentColor = ExpeditaTema.colores.sello),
-    ) { ContenidoBoton(icono, texto) }
+    ) { ContenidoBoton(icono, texto, enlace = true) }
 }
 
 /** Botón destructivo: contorno con texto Lacre. */
@@ -498,11 +448,11 @@ fun BotonTexto(texto: String, alPulsar: () -> Unit, modifier: Modifier = Modifie
 fun BotonDestructivo(texto: String, alPulsar: () -> Unit, modifier: Modifier = Modifier, icono: ImageVector? = null, habilitado: Boolean = true) {
     OutlinedButton(
         alPulsar,
-        modifier.heightIn(min = altoControl()),
+        modifier.heightIn(min = altoControl()).anilloFoco(MaterialTheme.shapes.small).presionable(),
         enabled = habilitado,
         shape = MaterialTheme.shapes.small,
         colors = ButtonDefaults.outlinedButtonColors(containerColor = ExpeditaTema.colores.hoja, contentColor = ExpeditaTema.colores.lacre),
-        border = BorderStroke(1.dp, ExpeditaTema.colores.bordeControl),
+        border = BorderStroke(ExpeditaTema.colores.anchoBordeControl, ExpeditaTema.colores.bordeControl),
         contentPadding = PaddingValues(horizontal = 16.dp),
     ) { ContenidoBoton(icono, texto) }
 }
@@ -563,8 +513,30 @@ fun FilaPlazo(
     compacta: Boolean = pe.expedita.ui.esCompacto(),
     alPulsar: (() -> Unit)? = null,
     acciones: @Composable (() -> Unit)? = null,
+    /** H y P sobre la fila con foco (solo atajos de teclado; los botones siguen siendo lo principal). */
+    alHecho: (() -> Unit)? = null,
+    alPosponer: (() -> Unit)? = null,
+    /** Punto Sello de «nuevo» junto al estado. */
+    nuevo: Boolean = false,
 ) {
     val x = ExpeditaTema.colores
+    // Sin clic propio la fila no sería enfocable y H/P nunca llegarían: se la hace focusable explícitamente.
+    val conTeclas = alHecho != null || alPosponer != null
+    val modifierTeclas = if (!conTeclas) modifier else modifier.onKeyEvent { ev ->
+        if (ev.type != androidx.compose.ui.input.key.KeyEventType.KeyDown || ev.isCtrlPressed || ev.isMetaPressed || ev.isAltPressed) false
+        else when (ev.key) {
+            androidx.compose.ui.input.key.Key.H -> if (alHecho != null) { alHecho(); true } else false
+            androidx.compose.ui.input.key.Key.P -> if (alPosponer != null) { alPosponer(); true } else false
+            else -> false
+        }
+    }.then(if (alPulsar == null && conTeclas) Modifier.anilloFoco(MaterialTheme.shapes.small).focusable() else Modifier)
+    // (arriba) el focusable va después de onKeyEvent: así el evento sube hasta él.
+    val estadoUi: @Composable (Modifier) -> Unit = { m ->
+        if (nuevo) Row(m, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            EstadoPlazo(tipo, textoEstado, Modifier.weight(1f, fill = false))
+            PuntoNuevo()
+        } else EstadoPlazo(tipo, textoEstado, m)
+    }
     val tituloUi: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(titulo, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -584,36 +556,36 @@ fun FilaPlazo(
             }
         }
     }
-    val clic = if (alPulsar != null) Modifier.clickable(role = Role.Button, onClick = alPulsar) else Modifier
+    val clic = if (alPulsar != null) Modifier.anilloFoco(MaterialTheme.shapes.small).presionable().clickable(role = Role.Button, onClick = alPulsar) else Modifier
     if (compacta) {
         Column(
-            modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(x.hoja).border(1.dp, x.linea, MaterialTheme.shapes.large).then(clic).padding(16.dp),
+            modifierTeclas.fillMaxWidth().clip(MaterialTheme.shapes.large).background(x.hoja).border(1.dp, x.linea, MaterialTheme.shapes.large).then(clic).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            EstadoPlazo(tipo, textoEstado)
+            estadoUi(Modifier)
             tituloUi()
             acciones?.invoke()
         }
     } else {
         // La fila decide según el ancho que realmente tiene (una columna angosta en escritorio
-        // no debe aplastar el título): con menos de 720 dp, las acciones bajan a su propia línea.
-        androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
-            if (maxWidth >= 720.dp) {
+        // no debe aplastar el título): con menos de 760 dp, las acciones bajan a su propia línea.
+        androidx.compose.foundation.layout.BoxWithConstraints(modifierTeclas.fillMaxWidth()) {
+            if (maxWidth >= 760.dp) {
                 Row(
-                    Modifier.fillMaxWidth().then(clic).padding(horizontal = 16.dp, vertical = 12.dp),
+                    Modifier.fillMaxWidth().then(clic).padding(horizontal = 16.dp, vertical = espacioFila(12.dp)),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    EstadoPlazo(tipo, textoEstado, Modifier.width(140.dp))
+                    estadoUi(Modifier.width(140.dp))
                     Box(Modifier.weight(1f)) { tituloUi() }
                     acciones?.invoke()
                 }
             } else {
                 Column(
-                    Modifier.fillMaxWidth().then(clic).padding(horizontal = 16.dp, vertical = 12.dp),
+                    Modifier.fillMaxWidth().then(clic).padding(horizontal = 16.dp, vertical = espacioFila(12.dp)),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    EstadoPlazo(tipo, textoEstado)
+                    estadoUi(Modifier)
                     tituloUi()
                     if (acciones != null) Row(Modifier.align(Alignment.End)) { acciones() }
                 }
@@ -634,7 +606,7 @@ fun CapturaRapida(
     Row(
         modifier.fillMaxWidth().height(52.dp).clip(MaterialTheme.shapes.large).background(x.hoja)
             .border(1.dp, x.linea, MaterialTheme.shapes.large)
-            .clickable(role = Role.Button, onClick = alPulsar)
+            .anilloFoco(MaterialTheme.shapes.large).clickable(role = Role.Button, onClick = alPulsar)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -643,7 +615,7 @@ fun CapturaRapida(
         Text(texto, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = x.grafito, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (LocalAnchoAmplio.current) {
             Text(
-                "Ctrl K",
+                "/  ·  Ctrl K",
                 Modifier.clip(RoundedCornerShape(6.dp)).border(1.dp, x.linea, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
                 style = ExpeditaTema.mono.copy(fontSize = 12.sp),
                 color = x.grafito,

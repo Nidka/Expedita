@@ -41,8 +41,20 @@ import pe.expedita.ui.LocalAvisar
 import pe.expedita.ui.LocalEstudio
 import pe.expedita.ui.componentes.EncabezadoPagina
 import pe.expedita.ui.componentes.EstadoVacio
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.background
+import androidx.compose.ui.text.style.TextOverflow
+import pe.expedita.ui.componentes.FilasFantasma
+import pe.expedita.ui.componentes.Lista
+import pe.expedita.ui.componentes.PlantillaTablero
+import pe.expedita.ui.plural
+import pe.expedita.ui.tema.IconosEstudio
+import pe.expedita.ui.tema.tweenCorto
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import pe.expedita.ui.tema.ExpeditaTema
 import pe.expedita.ui.componentes.Pagina
-import pe.expedita.ui.componentes.Pose
 import pe.expedita.ui.componentes.Selector
 import pe.expedita.ui.componentes.Separador
 import pe.expedita.ui.fecha
@@ -106,112 +118,111 @@ fun PantallaReportes() {
         Triple("Audiencias realizadas", ind.audienciasRealizadas.toString(), ""),
     )
 
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-        Pagina {
-            Column(Modifier.padding(bottom = 32.dp)) {
-                EncabezadoPagina(
-                    "Reportes",
-                    "Del ${fecha(rango.desde)} al ${fecha(rango.hasta)}",
-                    acciones = { BotonContorno("Exportar CSV", ::exportar, habilitado = r.acciones.isNotEmpty()) },
-                    ayuda = "reportes",
-                )
+    val x = ExpeditaTema.colores
+    LazyColumn(Modifier.fillMaxWidth()) {
+        item {
+            PlantillaTablero(
+                encabezado = {
+                    EncabezadoPagina(
+                        "Reportes",
+                        "Del ${fecha(rango.desde)} al ${fecha(rango.hasta)}",
+                        acciones = { BotonContorno("Exportar CSV", ::exportar, habilitado = r.acciones.isNotEmpty()) },
+                        ayuda = "reportes",
+                    )
+                },
+                captura = {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        val filtros: @Composable (Modifier) -> Unit = { m ->
+                            Selector("Periodo", periodo, PERIODOS.map { it.first }, { p -> PERIODOS.first { it.first == p }.second }, m) { periodo = it }
+                            Selector("Abogado", responsable, listOf(TODOS) + responsables, { it.ifEmpty { "Todo el equipo" } }, m) { responsable = it }
+                            Selector("Cliente", cliente, listOf(TODOS) + clientes, { it.ifEmpty { "Todos los clientes" } }, m) { cliente = it }
+                        }
+                        if (!esCompacto()) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { filtros(Modifier.weight(1f)) }
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { filtros(Modifier.fillMaxWidth()) }
+                        }
+                        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            for ((k, v, sufijo) in indicadores) {
+                                Column(
+                                    Modifier.widthIn(min = 150.dp, max = 240.dp).weight(1f)
+                                        .clip(MaterialTheme.shapes.large).background(x.hoja).border(1.dp, x.linea, MaterialTheme.shapes.large).padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(k, style = MaterialTheme.typography.bodySmall, color = x.grafito, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text(v + sufijo, style = MaterialTheme.typography.headlineMedium)
+                                    // Tendencia de 8 semanas: solo las acciones tienen serie semanal en el reporte.
+                                    if (k == "Acciones registradas" && r.porSemana.size >= 2) pe.expedita.ui.componentes.Sparkline(r.porSemana.takeLast(8).map { it.n }, etiqueta = "Últimas 8 semanas, acciones")
+                                }
+                            }
+                        }
+                        pe.expedita.ui.componentes.TuSemana(d, d.hoy)
+                    }
+                },
+                principal = {
+                    when {
+                        d.cargando && d.acciones.isEmpty() -> FilasFantasma(4)
+                        r.acciones.isEmpty() -> EstadoVacio("No hay acciones en este periodo", icono = IconosEstudio.Reportes, detalle = "Prueba con otro periodo o quita los filtros.")
+                        else -> Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                            Grafico(
+                                "Acciones por semana",
+                                "Toca una barra para ver el detalle.",
+                                tabla = { TablaSimple(listOf("Semana del", "Acciones"), r.porSemana.map { listOf(fecha(it.inicio), it.n.toString()) }) },
+                            ) { BarrasSemanales(r.porSemana) }
 
-                val filtros: @Composable (Modifier) -> Unit = { m ->
-                    Selector("Periodo", periodo, PERIODOS.map { it.first }, { p -> PERIODOS.first { it.first == p }.second }, m) { periodo = it }
-                    Selector("Abogado", responsable, listOf(TODOS) + responsables, { it.ifEmpty { "Todo el equipo" } }, m) { responsable = it }
-                    Selector("Cliente", cliente, listOf(TODOS) + clientes, { it.ifEmpty { "Todos los clientes" } }, m) { cliente = it }
-                }
-                if (!esCompacto()) {
-                    Row(Modifier.padding(bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { filtros(Modifier.weight(1f)) }
-                } else {
-                    Column(Modifier.padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { filtros(Modifier.fillMaxWidth()) }
-                }
-
-                FlowRow(Modifier.fillMaxWidth().padding(bottom = 32.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    for ((k, v, sufijo) in indicadores) {
-                        Card(
-                            Modifier.widthIn(min = 150.dp, max = 220.dp).weight(1f),
-                            shape = MaterialTheme.shapes.medium,
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        ) {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(k, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(v + sufijo, style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold))
+                            val a: @Composable () -> Unit = {
+                                Grafico("Por abogado", tabla = { TablaSimple(listOf("Abogado", "Acciones"), r.porResponsable.map { listOf(it.clave, it.n.toString()) }) }) {
+                                    BarrasHorizontales(r.porResponsable, "acción" to "acciones")
+                                }
+                            }
+                            val b: @Composable () -> Unit = {
+                                Grafico("Por tipo de acción", tabla = { TablaSimple(listOf("Tipo", "Acciones"), r.porTipo.map { listOf(it.clave, it.n.toString()) }) }) {
+                                    BarrasHorizontales(r.porTipo, "acción" to "acciones")
+                                }
+                            }
+                            if (LocalAnchoAmplio.current) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                                    Column(Modifier.weight(1f)) { a() }
+                                    Column(Modifier.weight(1f)) { b() }
+                                }
+                            } else {
+                                a(); b()
                             }
                         }
                     }
-                }
-
-                if (r.acciones.isEmpty()) {
-                    EstadoVacio("No hay acciones en este periodo", Pose.PENSANDO, texto = "Prueba con otro periodo o quita los filtros.")
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                        Grafico(
-                            "Acciones por semana",
-                            "Toca una barra para ver el detalle.",
-                            tabla = { TablaSimple(listOf("Semana del", "Acciones"), r.porSemana.map { listOf(fecha(it.inicio), it.n.toString()) }) },
-                        ) { BarrasSemanales(r.porSemana) }
-
-                        val a: @Composable () -> Unit = {
-                            Grafico("Por abogado", tabla = { TablaSimple(listOf("Abogado", "Acciones"), r.porResponsable.map { listOf(it.clave, it.n.toString()) }) }) {
-                                BarrasHorizontales(r.porResponsable, "acción" to "acciones")
-                            }
-                        }
-                        val b: @Composable () -> Unit = {
-                            Grafico("Por tipo de acción", tabla = { TablaSimple(listOf("Tipo", "Acciones"), r.porTipo.map { listOf(it.clave, it.n.toString()) }) }) {
-                                BarrasHorizontales(r.porTipo, "acción" to "acciones")
-                            }
-                        }
-                        if (LocalAnchoAmplio.current) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                                Column(Modifier.weight(1f)) { a() }
-                                Column(Modifier.weight(1f)) { b() }
-                            }
-                        } else {
-                            a(); b()
-                        }
-
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Por cliente  ${r.porCliente.size}", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(horizontal = 4.dp))
-                            Card(
-                                Modifier.fillMaxWidth(),
-                                shape = MaterialTheme.shapes.medium,
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            ) {
-                                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                                        Text("Cliente", Modifier.weight(3f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text("Acciones", Modifier.weight(1.2f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
-                                        Text("Exp.", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
-                                        Text("Última", Modifier.weight(1.6f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
+                },
+                contexto = {
+                    if (r.acciones.isNotEmpty()) {
+                        Column(Modifier.animateContentSize(tweenCorto()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Por cliente  ${r.porCliente.size}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 4.dp))
+                            Lista {
+                                for (c in r.porCliente.take(25)) {
+                                    Column(Modifier.fillMaxWidth().clickable { cliente = c.cliente }.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(c.cliente, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            "${plural(c.n, "acción", "acciones")} · ${c.expedientes} exp. · última ${fecha(c.ultima)}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = x.grafito,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
                                     }
                                     Separador()
-                                    for (x in r.porCliente.take(25)) {
-                                        Row(Modifier.fillMaxWidth().clickable { cliente = x.cliente }.padding(vertical = 8.dp)) {
-                                            Text(x.cliente, Modifier.weight(3f), style = MaterialTheme.typography.bodyMedium, maxLines = 2)
-                                            Text(x.n.toString(), Modifier.weight(1.2f), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End)
-                                            Text(x.expedientes.toString(), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End)
-                                            Text(fecha(x.ultima), Modifier.weight(1.6f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
-                                        }
-                                        Separador()
-                                    }
-                                    if (r.porCliente.size > 25) {
-                                        Text("Se muestran los 25 con más acciones. El CSV incluye todo.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 8.dp))
-                                    }
                                 }
+                            }
+                            if (r.porCliente.size > 25) {
+                                Text("Se muestran los 25 con más acciones. El CSV incluye todo.", style = MaterialTheme.typography.bodySmall, color = x.grafito, modifier = Modifier.padding(horizontal = 4.dp))
                             }
                             if (cliente.isNotEmpty()) {
                                 Row(Modifier.padding(horizontal = 4.dp)) {
                                     Text("Filtrado por $cliente · ", style = MaterialTheme.typography.bodyMedium)
-                                    Text("quitar filtro", Modifier.clickable { cliente = TODOS }, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
+                                    Text("quitar filtro", Modifier.clickable { cliente = TODOS }, color = x.sello, style = MaterialTheme.typography.bodyMedium)
                                 }
                             }
                         }
                     }
-                }
-            }
+                },
+            )
         }
     }
 }

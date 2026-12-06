@@ -31,17 +31,17 @@ import androidx.compose.ui.unit.dp
 import pe.expedita.domain.Rol
 import pe.expedita.domain.guia.PasoId
 import pe.expedita.ui.LocalEstudio
-import pe.expedita.ui.componentes.Michi
-import pe.expedita.ui.componentes.Pose
 import pe.expedita.ui.tema.ExpeditaTema
+import pe.expedita.ui.tema.Iconos
+import pe.expedita.ui.tema.IconosCasos
 
-private class Lamina(val pose: Pose, val titulo: String, val texto: String, val puntos: List<String> = emptyList())
+private class Lamina(val icono: androidx.compose.ui.graphics.vector.ImageVector, val titulo: String, val texto: String, val puntos: List<String> = emptyList())
 
 private fun claveVista(usuario: String) = "expedita:bienvenida:$usuario"
 
 /**
  * Recorrido de bienvenida (Bienvenida.tsx): se abre solo la primera vez que cada persona entra y se puede volver a ver
- * con [abrirRecorrido]. Cuatro láminas cortas con Michi. Va en el Shell, una sola vez.
+ * con [abrirRecorrido]. Cuatro láminas cortas sin ilustraciones. Va en el Shell, una sola vez.
  *
  * @param alNavegar recibe «/primeros-pasos» al terminar (administradores)
  */
@@ -63,34 +63,24 @@ fun DialogoBienvenida(alNavegar: (String) -> Unit) {
     }
     if (!abierto) return
 
+    // Máximo tres pasos, saltables en cualquier momento (design-system.md, «Entrada tranquila»).
     val laminas = listOf(
         Lamina(
-            Pose.SALUDANDO,
-            "Hola, ${miembro.nombre.split(' ').first()}. Esto es Expedita",
-            "Plazos, notificaciones y expedientes de ${d.sesion.orgNombre} en un solo lugar, para que ningún caso se quede sin impulso.",
+            IconosCasos.Campana,
+            "Hola, ${miembro.nombre.split(' ').first()}. «Hoy» te dice qué hacer",
+            "Plazos, notificaciones y expedientes de ${d.sesion.orgNombre} en un solo lugar. La primera pantalla junta lo que vence hoy y esta semana.",
+            listOf("Rojo: vencido. Empieza por ahí.", "Ámbar: vence hoy.", "Cada fila te lleva al expediente."),
         ),
         Lamina(
-            Pose.ALERTA,
-            "«Hoy» te dice qué hacer",
-            "Es la primera pantalla. Junta lo vencido, lo que vence esta semana y los expedientes que llevan tiempo quietos.",
-            listOf("Rojo: vencido. Empieza por ahí.", "Ámbar: vence en 3 días hábiles o menos.", "Cada fila te lleva al expediente."),
-        ),
-        Lamina(
-            Pose.MARTILLO,
+            Iconos.Registrar,
             "Registra cada impulso",
-            "Cada escrito, visita o revisión del CEJ se anota en «Registrar acción». Así el expediente deja de figurar sin movimiento y queda en su historial.",
-            listOf("Las notificaciones calculan solas el vencimiento en días hábiles.", "Anota la próxima acción con su fecha y Expedita te la recuerda."),
-        ),
-        Lamina(
-            Pose.LIBROS,
-            "Todo lo demás, a un clic",
-            "Agenda y audiencias, visitas a juzgados, escritos en Word con membrete y reportes del equipo.",
-            listOf("Busca lo que sea con Ctrl + K.", "El botón «?» junto a cada título explica cómo funciona esa pantalla."),
+            "Cada escrito, visita o revisión del CEJ se anota en «Registrar acción». Así el expediente deja de figurar sin movimiento.",
+            listOf("Las notificaciones calculan solas el vencimiento en días hábiles.", "Busca lo que sea con Ctrl + K."),
         ),
         if (esAdmin) {
-            Lamina(Pose.PENSANDO, "Deja listo el estudio", "La guía de primeros pasos te lleva, uno por uno, a cargar los expedientes, invitar al equipo y conectar el SINOE.")
+            Lamina(pe.expedita.ui.tema.IconosEstudio.Ajustes, "Deja listo el estudio", "La guía de primeros pasos te lleva, uno por uno, a cargar los expedientes, invitar al equipo y conectar el SINOE.")
         } else {
-            Lamina(Pose.FELIZ, "¡Listo para empezar!", "Si algo no está claro, abre la Ayuda desde el menú o pulsa el «?» de cada pantalla.")
+            Lamina(Iconos.Check, "Listo para empezar", "Si algo no está claro, abre la Ayuda desde el menú o pulsa el «?» de cada pantalla.")
         },
     )
     val ultima = i == laminas.size - 1
@@ -108,7 +98,7 @@ fun DialogoBienvenida(alNavegar: (String) -> Unit) {
         icon = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (i == 0) pe.expedita.ui.tema.LogotipoExpedita(tamaño = 28.dp)
-                Michi(l.pose, Modifier.size(if (i == 0) 88.dp else 112.dp))
+                androidx.compose.material3.Icon(l.icono, contentDescription = null, Modifier.size(32.dp), tint = ExpeditaTema.colores.grafito)
             }
         },
         title = { Text(l.titulo) },
@@ -140,7 +130,10 @@ fun DialogoBienvenida(alNavegar: (String) -> Unit) {
             }
         },
         dismissButton = {
-            if (i > 0) BotonTexto("Anterior", { i-- }) else BotonTexto("Saltar", { cerrar() })
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (i > 0) BotonTexto("Anterior", { i-- })
+                if (!ultima) BotonTexto("Saltar", { cerrar() })
+            }
         },
     )
 }

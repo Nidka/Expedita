@@ -37,7 +37,6 @@ import pe.expedita.ui.LocalAvisar
 import pe.expedita.ui.LocalAnchoAmplio
 import pe.expedita.ui.LocalEstudio
 import pe.expedita.ui.componentes.EstadoVacio
-import pe.expedita.ui.componentes.Pose
 import pe.expedita.ui.componentes.Separador
 import pe.expedita.ui.componentes.Tarjeta
 import pe.expedita.ui.fase2b.TituloTarjeta
@@ -143,7 +142,7 @@ internal fun PestanaActividad() {
     when {
         error != null -> Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         r == null -> Text("Cargando actividad…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        r.isEmpty() -> EstadoVacio("Aún no hay actividad registrada", Pose.LIBROS)
+        r.isEmpty() -> EstadoVacio("Aún no hay actividad registrada")
         else -> Tarjeta {
             TituloTarjeta("Actividad reciente", "Los últimos 150 cambios: quién hizo qué y cuándo. Solo lo ven los administradores.")
             val amplio = !esCompacto()

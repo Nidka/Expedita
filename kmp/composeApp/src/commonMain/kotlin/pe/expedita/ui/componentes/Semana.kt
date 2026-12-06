@@ -47,7 +47,7 @@ private fun plural(n: Int, uno: String) = "$n $uno${if (n > 1) "s" else ""}"
 
 /** Próximos 7 días desde hoy con lo que vence o se programa cada día (Semana.tsx). */
 @Composable
-fun Semana(d: Datos, alPulsar: () -> Unit, modifier: Modifier = Modifier) {
+fun Semana(d: Datos, alPulsar: () -> Unit, modifier: Modifier = Modifier, barras: Boolean = false) {
     val dias = remember(d.hoy, d.notificaciones, d.acciones, d.audiencias, d.visitas) {
         val base = List(7) { DiaSemana(sumarDias(d.hoy, it)) }
         val porFecha = base.associateBy { it.fecha }
@@ -66,7 +66,8 @@ fun Semana(d: Datos, alPulsar: () -> Unit, modifier: Modifier = Modifier) {
         base
     }
     val x = ExpeditaTema.colores
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (dia in dias) {
             val hoy = dia.fecha == d.hoy
             val inhabil = !d.calendario.esHabil(dia.fecha)
@@ -106,6 +107,9 @@ fun Semana(d: Datos, alPulsar: () -> Unit, modifier: Modifier = Modifier) {
                 }
             }
         }
+    }
+    // Carga por día (plazos + audiencias + visitas), alineada con las siete columnas.
+    if (barras) BarrasSemana(dias.map { it.plazos + it.vencidos + it.audiencias + it.visitas }, dias.map { it.vencidos > 0 })
     }
 }
 

@@ -31,9 +31,18 @@ import androidx.compose.ui.unit.dp
 import pe.expedita.domain.shared.quitarTildes
 import pe.expedita.ui.LocalAnchoAmplio
 import pe.expedita.ui.componentes.EncabezadoPagina
-import pe.expedita.ui.componentes.Michi
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import pe.expedita.ui.componentes.BotonTexto
+import pe.expedita.ui.tema.tweenCorto
 import pe.expedita.ui.componentes.Pagina
-import pe.expedita.ui.componentes.Pose
 import pe.expedita.ui.componentes.Separador
 import pe.expedita.ui.fase2b.CampoTexto
 import pe.expedita.ui.primerospasos.BarraProgreso
@@ -62,11 +71,9 @@ private fun textoDe(t: Tema): String =
 
 @Composable
 private fun TarjetaAyuda(modifier: Modifier, contenido: @Composable () -> Unit) {
-    Card(
-        modifier,
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    val x = pe.expedita.ui.tema.ExpeditaTema.colores
+    Column(
+        modifier.clip(MaterialTheme.shapes.large).background(x.hoja).border(1.dp, x.linea, MaterialTheme.shapes.large).animateContentSize(tweenCorto()),
     ) { contenido() }
 }
 
@@ -81,6 +88,7 @@ fun PantallaCentroAyuda(alNavegar: (String) -> Unit, temaInicial: TemaId? = null
     val g = rememberGuia()
     var q by remember { mutableStateOf("") }
     var abierto by remember { mutableStateOf(temaInicial) }
+    var faq by remember { mutableStateOf(false) }
 
     val buscando = q.isNotBlank()
     val filtrados = remember(q) {
@@ -115,7 +123,6 @@ fun PantallaCentroAyuda(alNavegar: (String) -> Unit, temaInicial: TemaId? = null
                 val tarjetaRecorrido: @Composable (Modifier) -> Unit = { m ->
                     TarjetaAyuda(m) {
                         Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                            Michi(Pose.SALUDANDO, Modifier.size(80.dp))
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("Recorrido de 1 minuto", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
                                 Text(
@@ -180,9 +187,11 @@ fun PantallaCentroAyuda(alNavegar: (String) -> Unit, temaInicial: TemaId? = null
                                         }
                                         Text(if (esteAbierto) "−" else "+", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                    if (esteAbierto) {
+                                    AnimatedVisibility(esteAbierto, enter = fadeIn(tweenCorto()) + expandVertically(tweenCorto()), exit = fadeOut(tweenCorto()) + shrinkVertically(tweenCorto())) {
+                                        Column {
                                         Separador()
                                         Column(Modifier.padding(20.dp)) { ContenidoTema(t, alNavegar) }
+                                        }
                                     }
                                 }
                             }
@@ -191,12 +200,16 @@ fun PantallaCentroAyuda(alNavegar: (String) -> Unit, temaInicial: TemaId? = null
 
                     if (!buscando) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                "Preguntas frecuentes",
-                                Modifier.padding(horizontal = 4.dp),
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "Preguntas frecuentes",
+                                    Modifier.weight(1f).padding(horizontal = 4.dp),
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                BotonTexto(if (faq) "Ocultar" else "Ver las ${PREGUNTAS.size}", { faq = !faq })
+                            }
+                            AnimatedVisibility(faq, enter = fadeIn(tweenCorto()) + expandVertically(tweenCorto()), exit = fadeOut(tweenCorto()) + shrinkVertically(tweenCorto())) {
                             TarjetaAyuda(Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(horizontal = 20.dp)) {
                                     PREGUNTAS.forEachIndexed { i, (p, r) ->
@@ -207,6 +220,7 @@ fun PantallaCentroAyuda(alNavegar: (String) -> Unit, temaInicial: TemaId? = null
                                         if (i < PREGUNTAS.size - 1) Separador()
                                     }
                                 }
+                            }
                             }
                         }
                     }

@@ -17,8 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import pe.expedita.ui.componentes.Michi
-import pe.expedita.ui.componentes.Pose
 import pe.expedita.ui.componentes.Separador
 
 private val SECCIONES = listOf(

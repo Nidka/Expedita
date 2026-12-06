@@ -48,3 +48,8 @@ actual fun seleccionarArchivo(extensiones: String, alElegir: (nombre: String, by
 private external fun rutaInicialJs(): JsString
 
 actual fun rutaInicial(): String = rutaInicialJs().toString()
+
+@JsFun("() => (globalThis.matchMedia && globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 1 : 0")
+private external fun reducirMovimientoJs(): Int
+
+actual fun prefiereReducirMovimiento(): Boolean = reducirMovimientoJs() == 1

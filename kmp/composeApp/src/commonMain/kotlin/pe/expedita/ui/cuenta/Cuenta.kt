@@ -28,7 +28,15 @@ import pe.expedita.domain.Rol
 import pe.expedita.infrastructure.almacenLocalPlataforma
 import pe.expedita.ui.LocalAvisar
 import pe.expedita.ui.LocalEstudio
-import pe.expedita.ui.componentes.EncabezadoPagina
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.text.style.TextOverflow
+import pe.expedita.ui.LocalNavegar
+import pe.expedita.ui.LocalSesionApp
+import pe.expedita.ui.componentes.BotonContorno
+import pe.expedita.ui.componentes.BotonDestructivo
+import pe.expedita.ui.componentes.FilaAjuste
+import pe.expedita.ui.componentes.PlantillaAjustes
+import pe.expedita.ui.componentes.ZonaDelicada
 import pe.expedita.ui.componentes.Pagina
 import pe.expedita.ui.componentes.Tarjeta
 import pe.expedita.ui.fase2b.CampoTexto
@@ -58,6 +66,7 @@ fun PantallaCuenta(recuperando: Boolean = false) {
     var error by remember { mutableStateOf<String?>(null) }
     var guardando by remember { mutableStateOf(false) }
     val m = d.sesion.miembro
+    val navegar = LocalNavegar.current
 
     fun guardar() {
         if (nueva.length < 10) { error = "Usa al menos 10 caracteres."; return }
@@ -81,31 +90,59 @@ fun PantallaCuenta(recuperando: Boolean = false) {
         }
     }
 
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-        Pagina {
-            Column(Modifier.padding(bottom = 32.dp)) {
-                EncabezadoPagina("Mi cuenta", "${m.nombre} · ${if (m.rol == Rol.ADMIN) "Administrador" else "Abogado"} · ${d.sesion.orgNombre}", ayuda = "cuenta")
+    val sesionApp = LocalSesionApp.current
+    val secciones = listOf("Perfil", "Contraseña", "Sesión")
+    var actual by remember(recuperando) { mutableStateOf(if (recuperando) "Contraseña" else "Perfil") }
+
+    PlantillaAjustes(
+        secciones = secciones,
+        actual = actual,
+        alElegir = { actual = it },
+        titulo = "Mi cuenta",
+        abiertaInicial = recuperando,
+    ) {
+        when (actual) {
+            "Perfil" -> {
+                Text(
+                    "Tus datos en ${d.sesion.orgNombre}. Si algo no es correcto, pídeselo a un administrador del estudio.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ExpeditaTema.colores.grafito,
+                )
+                Column(Modifier.fillMaxWidth()) {
+                    FilaAjuste("Nombre") { Text(m.nombre, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    FilaAjuste("Correo de acceso") { Text(m.email, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    FilaAjuste("Rol") { Text(if (m.rol == Rol.ADMIN) "Administrador" else "Abogado", style = MaterialTheme.typography.bodyMedium) }
+                    FilaAjuste("Estudio") { Text(d.sesion.orgNombre, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                }
+            }
+            "Contraseña" -> {
                 if (recuperando) {
                     Text(
                         "Crea tu nueva contraseña. Entraste con el enlace de recuperación; guárdala abajo para usarla desde ahora.",
-                        Modifier.padding(bottom = 24.dp).widthIn(max = 560.dp),
                         style = MaterialTheme.typography.bodyMedium,
                         color = ExpeditaTema.colores.textoCuerpo,
                     )
                 }
-                Column(Modifier.widthIn(max = 560.dp)) {
-                    Tarjeta {
-                        Text("Contraseña", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
-                        Text(
-                            "Con una contraseña entras al instante, sin esperar el enlace por correo. Correo de acceso: ${m.email}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            CampoTexto(nueva, { nueva = it }, "Nueva contraseña", clave = true, ayuda = "Al menos 10 caracteres. Mejor una frase que puedas recordar.")
-                            CampoTexto(repetir, { repetir = it }, "Repite la contraseña", clave = true, error = error)
-                            BotonPrimario(if (guardando) "Guardando…" else "Guardar contraseña", ::guardar, habilitado = !guardando)
-                        }
+                Text(
+                    "Con una contraseña entras al instante, sin esperar el enlace por correo. Correo de acceso: ${m.email}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ExpeditaTema.colores.grafito,
+                )
+                Column(Modifier.widthIn(max = 560.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CampoTexto(nueva, { nueva = it }, "Nueva contraseña", clave = true, ayuda = "Al menos 10 caracteres. Mejor una frase que puedas recordar.")
+                    CampoTexto(repetir, { repetir = it }, "Repite la contraseña", clave = true, error = error)
+                    BotonPrimario(if (guardando) "Guardando…" else "Guardar contraseña", ::guardar, habilitado = !guardando)
+                }
+            }
+            else -> {
+                Text("Cierra la sesión en este dispositivo.", style = MaterialTheme.typography.bodyMedium, color = ExpeditaTema.colores.grafito)
+                FilaAjuste("Accesibilidad", "Tamaño del texto, tema, contraste y movimiento.") {
+                    BotonContorno("Abrir", { navegar("/ajustes?pestana=accesibilidad") })
+                }
+                if (!sesionApp.demo) {
+                    ZonaDelicada(titulo = "Salir") {
+                        Text("Tendrás que volver a entrar con tu correo o tu contraseña.", style = MaterialTheme.typography.bodySmall, color = ExpeditaTema.colores.grafito)
+                        BotonDestructivo("Cerrar sesión", { sesionApp.cerrarSesion() })
                     }
                 }
             }

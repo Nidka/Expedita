@@ -78,10 +78,8 @@ import pe.expedita.ui.componentes.Fila
 import pe.expedita.ui.componentes.FilaPlazo
 import pe.expedita.ui.componentes.LeyendaPunto
 import pe.expedita.ui.componentes.Lista
-import pe.expedita.ui.componentes.Michi
 import pe.expedita.ui.componentes.Mono
-import pe.expedita.ui.componentes.Pagina
-import pe.expedita.ui.componentes.Pose
+import pe.expedita.ui.componentes.PlantillaTablero
 import pe.expedita.ui.componentes.Seccion
 import pe.expedita.ui.componentes.Semana
 import pe.expedita.ui.componentes.Separador
@@ -97,6 +95,46 @@ import pe.expedita.ui.primerospasos.BarraProgreso
 import pe.expedita.ui.primerospasos.rememberGuia
 import pe.expedita.ui.tema.ExpeditaTema
 import pe.expedita.ui.tema.Iconos
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import kotlinx.coroutines.delay
+import pe.expedita.ui.componentes.BotonIcono
+import pe.expedita.ui.componentes.FilasFantasma
+import pe.expedita.ui.componentes.altoControl
+import pe.expedita.ui.tema.CascadaEntrada
+import pe.expedita.ui.tema.EntradaEscalonada
+import pe.expedita.ui.tema.anilloFoco
+import pe.expedita.ui.tema.entradaPliegue
+import pe.expedita.ui.tema.rememberPrefBooleana
+import pe.expedita.ui.tema.salidaPliegue
+import pe.expedita.ui.tema.tweenCorto
+import pe.expedita.ui.tema.reducirMovimiento
+import pe.expedita.ui.componentes.AnilloProgreso
+import pe.expedita.ui.componentes.BandaOndas
+import pe.expedita.ui.componentes.IntensidadOndas
+import pe.expedita.ui.tema.SuperficieTinta
+import pe.expedita.ui.tema.fondoBandaTinta
+import pe.expedita.ui.componentes.CheckAnimado
+import pe.expedita.ui.componentes.ConEsqueleto
+import pe.expedita.ui.componentes.ConTooltip
+import pe.expedita.ui.componentes.EsqueletoHoy
+import pe.expedita.ui.componentes.PuntoNuevo
+import pe.expedita.ui.componentes.TodoAlDia
+import pe.expedita.ui.componentes.TuSemana
+import pe.expedita.ui.tema.guardarPrefLocal
+import pe.expedita.ui.tema.leerPrefLocal
+import pe.expedita.domain.shared.diaSemana
+import pe.expedita.domain.shared.sumarDias
+import pe.expedita.application.casosuso.previsualizarPlazo
 
 private fun tipoTexto(t: TipoPendiente) = when (t) {
     TipoPendiente.NOTIFICACION -> "Notificación"
@@ -165,12 +203,16 @@ private fun estadoDe(p: Pendiente, d: Datos): Pair<TipoPlazo, String> {
     }
 }
 
+/** Máximos de lo que Hoy muestra a la vez (design-system.md, «Entrada tranquila»). */
+private const val MAX_AHORA = 3
+private const val MAX_SEMANA = 5
+private const val MAX_SINOE = 2
+
 /** «Hoy»: qué toca hoy, con los pendientes calculados por el dominio (agenda/QueTocaHoy). */
 @Composable
 fun PantallaHoy(alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (RutaRegistrar) -> Unit) {
     val estudio = LocalEstudio.current
     val d by estudio.datos.collectAsState()
-    val amplio = LocalAnchoAmplio.current
 
     val resultado = remember(d) { calcularPendientes(d.snapshot, d.contexto) }
     val pendientes = resultado.pendientes
@@ -182,60 +224,193 @@ fun PantallaHoy(alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (Ru
     val ultimas = remember(d.acciones) {
         d.acciones.sortedWith(compareByDescending<pe.expedita.domain.Accion> { it.fecha }.thenByDescending { it.creadoEn }).take(5)
     }
-    val audiencias = remember(d.audiencias, d.hoy) {
+    val proximaAudiencia = remember(d.audiencias, d.hoy) {
         d.audiencias.filter { it.estado == EstadoAudiencia.PROGRAMADA && it.fecha >= d.hoy }
-            .sortedWith(compareBy({ it.fecha }, { it.hora ?: "" })).take(5)
+            .minWithOrNull(compareBy({ it.fecha }, { it.hora ?: "" }))
     }
     val nuevas = remember(d.notificaciones) {
         d.notificaciones
             .filter { it.estado == EstadoNotificacion.PENDIENTE && (it.origen == OrigenNotificacion.GMAIL || it.vencimiento == null) }
-            .sortedByDescending { it.creadoEn }.take(3)
+            .sortedByDescending { it.creadoEn }
     }
     val porRevisar = remember(d.expedientes, d.hoy) { colaRonda(d.expedientes, d.hoy, 7).size }
     var definiendo by remember { mutableStateOf<Notificacion?>(null) }
 
     val nombre = d.sesion.miembro.nombre.substringBefore(' ')
     val titulo = if (nombre.isBlank()) "${saludo()}." else "${saludo()}, $nombre."
-    val vacio = !d.cargando && ahora.isEmpty() && proximos.isEmpty() && seguimiento.isEmpty()
 
+    // La cascada de entrada solo se ve la primera vez que se abre Hoy en la sesión.
+    val animar = remember { !CascadaEntrada.hoyMostrada }
+    LaunchedEffect(Unit) {
+        delay(600)
+        CascadaEntrada.hoyMostrada = true
+    }
+
+    // Avance del día: lo atendido hoy (notificaciones marcadas hoy) frente a lo que sigue pendiente ahora.
+    val hechosHoy = remember(d.notificaciones, d.hoy) { d.notificaciones.count { it.estado == EstadoNotificacion.ATENDIDA && it.atendidaEn == d.hoy } }
+    val totalHoy = hechosHoy + ahora.size
+    var racha by remember { mutableStateOf(0) }
+    val hayVencidos = vencidos.isNotEmpty()
+    LaunchedEffect(d.cargando, hayVencidos, d.hoy) { if (!d.cargando) racha = actualizarRacha(d.hoy, hayVencidos) }
+    // «Tu semana»: solo los lunes, se descarta una vez por lunes.
+    val semanaDescartada = rememberPrefBooleana("expedita.hoy.semana.${d.hoy}")
+    val mostrarSemana = diaSemana(d.hoy) == 1 && !semanaDescartada.value
+
+    ConEsqueleto(d.cargando, { EsqueletoHoy() }) {
     LazyColumn(Modifier.fillMaxWidth()) {
         item {
-            Pagina {
-                Column(verticalArrangement = Arrangement.spacedBy(24.dp), modifier = Modifier.padding(bottom = 32.dp)) {
-                    EncabezadoPagina(
-                        titulo,
-                        resumen(d.cargando, vencidos.size, ahora.size - vencidos.size, proximos.size + seguimiento.size),
-                        acciones = { BotonPrimario("Registrar acción", { alRegistrar(RutaRegistrar()) }, icono = Iconos.Registrar) },
-                        ayuda = "hoy",
-                        fecha = fechaLarga(d.hoy),
-                    )
-                    CapturaRapida({ alRegistrar(RutaRegistrar()) })
-                    if (amplio) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(32.dp)) {
-                                ColumnaPrincipal(d, ahora, proximos, seguimiento, vacio, alAbrir, alIr, alRegistrar)
-                            }
-                            Column(Modifier.width(300.dp), verticalArrangement = Arrangement.spacedBy(32.dp)) {
-                                ColumnaLateral(d, nuevas, audiencias, ultimas, alAbrir, alIr, alRegistrar) { definiendo = it }
+            PlantillaTablero(
+                encabezado = {
+                    EntradaEscalonada(0, animar) {
+                      BandaOndas(
+                        ExpeditaTema.colores.fondoBandaTinta,
+                        Modifier.fillMaxWidth().padding(top = if (pe.expedita.ui.esCompacto()) 0.dp else 16.dp),
+                        forma = MaterialTheme.shapes.large,
+                      ) {
+                      SuperficieTinta {
+                      Box(Modifier.heightIn(min = if (pe.expedita.ui.esCompacto()) 0.dp else 208.dp).padding(horizontal = if (pe.expedita.ui.esCompacto()) 20.dp else 32.dp, vertical = if (pe.expedita.ui.esCompacto()) 20.dp else 28.dp), contentAlignment = Alignment.CenterStart) {
+                        val textoResumen = resumen(d.cargando, vencidos.size, ahora.size - vencidos.size, proximos.size + seguimiento.size)
+                        val indicadores: @Composable () -> Unit = {
+                            textoRacha(racha)?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = ExpeditaTema.colores.grafito) }
+                            if (totalHoy > 0) AnilloProgreso(hechosHoy, totalHoy, 44.dp, "Tu día")
+                        }
+                        if (pe.expedita.ui.esCompacto()) {
+                            EncabezadoPagina(
+                                titulo,
+                                textoResumen,
+                                acciones = {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                        indicadores()
+                                        ConTooltip("Registrar acción", "R") { BotonPrimario("Registrar acción", { alRegistrar(RutaRegistrar()) }, icono = Iconos.Registrar) }
+                                    }
+                                },
+                                ayuda = "hoy",
+                                fecha = fechaLarga(d.hoy),
+                            )
+                        } else {
+                            // En pantallas anchas todo va a la izquierda, sobre el velo liso: las ondas quedan libres a la derecha
+                            // y no tapan ningún texto ni botón.
+                            val navegar = LocalNavegar.current
+                            Column(Modifier.widthIn(max = 600.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(fechaLarga(d.hoy), style = MaterialTheme.typography.bodyMedium, color = ExpeditaTema.colores.grafito)
+                                Text(titulo, style = MaterialTheme.typography.headlineMedium, maxLines = 2)
+                                Text(textoResumen, style = MaterialTheme.typography.bodyLarge, color = ExpeditaTema.colores.grafito)
+                                Row(
+                                    Modifier.padding(top = 16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    ConTooltip("Registrar acción", "R") { BotonPrimario("Registrar acción", { alRegistrar(RutaRegistrar()) }, icono = Iconos.Registrar) }
+                                    pe.expedita.ui.ayuda.BotonAyuda("hoy", navegar)
+                                    indicadores()
+                                }
                             }
                         }
+                      }
+                      }
+                      }
+                    }
+                },
+                captura = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        EntradaEscalonada(1, animar) { CapturaRapida({ alRegistrar(RutaRegistrar()) }) }
+                        EntradaEscalonada(2, animar) { EmpiezaAqui(alNavegar = LocalNavegar.current) }
+                        if (mostrarSemana) TuSemana(d, sumarDias(d.hoy, -1), alDescartar = { semanaDescartada.value = true })
+                    }
+                },
+                principal = { EntradaEscalonada(3, animar) { Column(verticalArrangement = Arrangement.spacedBy(32.dp)) { ColumnaPrincipal(d, ahora, proximos, alAbrir, alIr, alRegistrar) } } },
+                contexto = { EntradaEscalonada(4, animar) { Column(verticalArrangement = Arrangement.spacedBy(32.dp)) { ColumnaLateral(d, nuevas.take(MAX_SINOE), nuevas.size, proximaAudiencia, alAbrir, alIr, alRegistrar) { definiendo = it } } } },
+                pie = {
+                    EntradaEscalonada(5, animar) {
+                        MasDeTuDia(d, resultado.indicadores, porRevisar, seguimiento, ultimas, alAbrir, alIr)
+                    }
+                },
+            )
+        }
+    }
+    }
+    definiendo?.let { DefinirPlazo(it, alCerrar = { definiendo = null }) }
+}
+
+/**
+ * «Más de tu día»: lo que no es urgente (cifras, seguimiento, últimas acciones). Cerrado por defecto; la persona decide
+ * abrirlo y la app recuerda su elección.
+ */
+@Composable
+private fun MasDeTuDia(
+    d: Datos,
+    i: pe.expedita.domain.agenda.Indicadores,
+    porRevisar: Int,
+    seguimiento: List<Pendiente>,
+    ultimas: List<pe.expedita.domain.Accion>,
+    alAbrir: (String) -> Unit,
+    alIr: (Any) -> Unit,
+) {
+    if (d.cargando) return
+    val x = ExpeditaTema.colores
+    val abierto = rememberPrefBooleana("expedita.hoy.mas", false)
+    val giro by animateFloatAsState(if (abierto.value) 180f else 0f, tweenCorto(), label = "giro")
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = altoControl()).clip(MaterialTheme.shapes.small)
+                .anilloFoco(MaterialTheme.shapes.small)
+                .clickable(role = Role.Button, onClickLabel = if (abierto.value) "Plegar Más de tu día" else "Abrir Más de tu día") { abierto.value = !abierto.value }
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("Más de tu día", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Icon(Iconos.Abajo, contentDescription = null, tint = x.grafito, modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = giro })
+        }
+        Separador()
+        AnimatedVisibility(abierto.value, enter = entradaPliegue(), exit = salidaPliegue()) {
+            Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                Resumen(i.notificacionesPendientes, i.plazosVencidos, i.plazosPorVencer, i.sinMovimiento, porRevisar, alIr)
+                if (seguimiento.isNotEmpty()) {
+                    val max = 6
+                    Seccion("Seguimiento", cantidad = seguimiento.size, accion = { BotonTexto("Planificar visitas", { alIr(RutaVisitas) }) }) {
+                        Lista { for (p in seguimiento.take(max)) FilaSeguimiento(p, alAbrir, alIr) }
+                        if (seguimiento.size > max) {
+                            Text(
+                                "y ${plural(seguimiento.size - max, "expediente más", "expedientes más")}.",
+                                Modifier.padding(horizontal = 4.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = x.grafito,
+                            )
+                        }
+                    }
+                }
+                Seccion("Últimas acciones") {
+                    if (ultimas.isEmpty()) {
+                        Text("Aún no hay acciones registradas.", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall, color = x.grafito)
                     } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
-                            ColumnaPrincipal(d, ahora, proximos, seguimiento, vacio, alAbrir, alIr, alRegistrar)
-                            ColumnaLateral(d, nuevas, audiencias, ultimas, alAbrir, alIr, alRegistrar) { definiendo = it }
+                        Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(horizontal = 4.dp)) {
+                            for (a in ultimas) {
+                                Row(
+                                    Modifier.anilloFoco(MaterialTheme.shapes.small).clickable { alAbrir(a.expedienteId) },
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Box(Modifier.padding(top = 6.dp).size(8.dp).clip(CircleShape).background(x.sello))
+                                    Column {
+                                        Text(a.tipo.texto, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
+                                        Text(
+                                            "${fecha(a.fecha)} · ${a.responsable} · ${etiquetaExp(d.expPorId[a.expedienteId])}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = x.grafito,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
-                    if (!d.cargando) {
-                        val i = resultado.indicadores
-                        Resumen(i.notificacionesPendientes, i.plazosVencidos, i.plazosPorVencer, i.sinMovimiento, porRevisar, alIr)
-                    }
-                    TarjetaGuia(alNavegar = LocalNavegar.current)
                 }
             }
         }
     }
-    definiendo?.let { DefinirPlazo(it, alCerrar = { definiendo = null }) }
 }
+
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -269,21 +444,27 @@ private fun ColumnaPrincipal(
     d: Datos,
     ahora: List<Pendiente>,
     proximos: List<Pendiente>,
-    seguimiento: List<Pendiente>,
-    vacio: Boolean,
     alAbrir: (String) -> Unit,
     alIr: (Any) -> Unit,
     alRegistrar: (RutaRegistrar) -> Unit,
 ) {
     val x = ExpeditaTema.colores
     if (d.cargando) {
-        Text("Cargando…", color = x.grafito)
+        FilasFantasma(3)
         return
     }
+    var verTodosAhora by remember { mutableStateOf(false) }
     if (ahora.isNotEmpty()) {
+        val visibles = if (verTodosAhora) ahora else ahora.take(MAX_AHORA)
         Seccion("Atender ahora", cantidad = ahora.size) {
-            ListaPlazos { for (p in ahora) FilaPendiente(p, d, alAbrir, alIr, alRegistrar) }
+            ListaPlazos { for (p in visibles) FilaPendiente(p, d, alAbrir, alIr, alRegistrar) }
+            if (ahora.size > MAX_AHORA) {
+                BotonTexto(if (verTodosAhora) "Ver menos" else "Ver los ${ahora.size}", { verTodosAhora = !verTodosAhora })
+            }
         }
+    } else {
+        // Nada urgente: un estado sereno, sin confeti.
+        TodoAlDia()
     }
     Seccion(
         "Esta semana",
@@ -294,27 +475,9 @@ private fun ColumnaPrincipal(
         },
     ) {
         Semana(d, { alIr(RutaAgenda()) })
-        if (proximos.isNotEmpty()) ListaPlazos { for (p in proximos) FilaPendiente(p, d, alAbrir, alIr, alRegistrar) }
-    }
-    if (vacio) {
-        Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Michi(Pose.FELIZ, Modifier.size(96.dp))
-            Text("Todo en orden.", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-            Text("No tienes plazos pendientes. Michi aprovecha para dormir.", style = MaterialTheme.typography.bodyMedium, color = x.grafito, textAlign = TextAlign.Center)
-        }
-    }
-    if (seguimiento.isNotEmpty()) {
-        val max = 6
-        Seccion("Seguimiento", cantidad = seguimiento.size, accion = { BotonTexto("Planificar visitas", { alIr(RutaVisitas) }) }) {
-            Lista { for (p in seguimiento.take(max)) FilaSeguimiento(p, alAbrir, alIr) }
-            if (seguimiento.size > max) {
-                Text(
-                    "y ${plural(seguimiento.size - max, "expediente más", "expedientes más")}.",
-                    Modifier.padding(horizontal = 4.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = x.grafito,
-                )
-            }
+        if (proximos.isNotEmpty()) ListaPlazos { for (p in proximos.take(MAX_SEMANA)) FilaPendiente(p, d, alAbrir, alIr, alRegistrar) }
+        if (proximos.size > MAX_SEMANA) {
+            BotonTexto("Ver los ${proximos.size} en la agenda", { alIr(RutaAgenda()) })
         }
     }
 }
@@ -343,6 +506,49 @@ private fun FilaPendiente(p: Pendiente, d: Datos, alAbrir: (String) -> Unit, alI
     val exp = p.expedienteId?.let { d.expPorId[it] }
     val abrir: () -> Unit = p.expedienteId?.let { id -> { alAbrir(id) } }
         ?: { alIr(if (p.tipo == TipoPendiente.VISITA) RutaVisitas else RutaAgenda()) }
+    val c = LocalEstudio.current.c
+    val avisos = Avisos(LocalSnackbar.current, rememberCoroutineScope())
+    // Al marcar «Hecho» el check se dibuja (280 ms) en el lugar de los botones y, un instante después, se guarda y la fila se va.
+    var hecho by remember { mutableStateOf(false) }
+    // Tras el check, la fila se pliega (200 ms) y recién entonces se guarda, para que no desaparezca de golpe.
+    var plegada by remember { mutableStateOf(false) }
+    val menuPosponer = remember { mutableStateOf(false) }
+    val id = p.clave.drop(2)
+    val marcarHecho: (() -> Unit)? = when {
+        p.tipo == TipoPendiente.PROXIMA && p.fecha != null -> {
+            {
+                avisos.intentar {
+                    hecho = true
+                    delay(320)
+                    plegada = true
+                    delay(220)
+                    try {
+                        editarAccion(c, id, CambiosAccion(proximaCumplida = true))
+                    } catch (e: Exception) { plegada = false; hecho = false; throw e }
+                    avisos.avisar("Marcada como hecha") { editarAccion(c, id, CambiosAccion(proximaCumplida = false)) }
+                }
+            }
+        }
+        p.tipo == TipoPendiente.NOTIFICACION -> {
+            {
+                avisos.intentar {
+                    hecho = true
+                    delay(320)
+                    plegada = true
+                    delay(220)
+                    try {
+                        c.notificaciones.actualizar(id, Cambios<Notificacion>().fijar("estado", "atendida").fijar("atendida_en", d.hoy))
+                    } catch (e: Exception) { plegada = false; hecho = false; throw e }
+                    avisos.avisar("Marcada como atendida") {
+                        c.notificaciones.actualizar(id, Cambios<Notificacion>().fijar("estado", "pendiente").fijar("atendida_en", null as LocalDate?))
+                    }
+                }
+            }
+        }
+        else -> null
+    }
+    val puedePosponer = p.tipo == TipoPendiente.PROXIMA && p.fecha != null
+    PlegableAlHecho(!plegada) {
     FilaPlazo(
         tipo = tipo,
         textoEstado = texto,
@@ -350,15 +556,22 @@ private fun FilaPendiente(p: Pendiente, d: Datos, alAbrir: (String) -> Unit, alI
         expediente = exp?.let { etiquetaExp(it) },
         juzgado = if (exp != null || !conPlazo) (if (exp != null) tipoTexto(p.tipo) else "${tipoTexto(p.tipo)} · ${p.detalle}") else p.detalle,
         alPulsar = abrir,
+        alHecho = marcarHecho?.takeIf { !hecho },
+        alPosponer = if (puedePosponer && !hecho) ({ menuPosponer.value = true }) else null,
         acciones = {
             val anchas = esCompacto()
             when {
-                p.tipo == TipoPendiente.PROXIMA && p.fecha != null -> AccionesProxima(p.clave.drop(2), p.fecha!!, d, anchas)
-                p.tipo == TipoPendiente.NOTIFICACION -> AccionesNotificacion(p.clave.drop(2), d, anchas) { alRegistrar(RutaRegistrar(notificacionId = p.clave.drop(2))) }
+                hecho -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CheckAnimado(true, tamaño = 24.dp)
+                    Text("Hecho", style = MaterialTheme.typography.labelLarge, color = ExpeditaTema.colores.musgo)
+                }
+                p.tipo == TipoPendiente.PROXIMA && p.fecha != null -> AccionesProxima(id, p.fecha!!, d, anchas, marcarHecho!!, menuPosponer, avisos)
+                p.tipo == TipoPendiente.NOTIFICACION -> AccionesNotificacion(anchas, marcarHecho!!) { alRegistrar(RutaRegistrar(notificacionId = id)) }
                 else -> BotonContorno("Abrir", abrir, if (anchas) Modifier.fillMaxWidth() else Modifier)
             }
         },
     )
+    }
 }
 
 /** Avisos con «Deshacer» y manejo de errores, compartidos por las acciones rápidas. */
@@ -378,41 +591,32 @@ private class Avisos(val snackbar: androidx.compose.material3.SnackbarHostState,
     }
 }
 
-/** Hecho y posponer para una próxima acción, sin abrir formularios. */
+/** Hecho y posponer para una próxima acción, sin abrir formularios. Con tooltips «Hecho · H» y «Posponer · P». */
 @Composable
-private fun AccionesProxima(accionId: String, fecha: LocalDate, d: Datos, anchas: Boolean) {
+private fun AccionesProxima(accionId: String, fecha: LocalDate, d: Datos, anchas: Boolean, alHecho: () -> Unit, menu: androidx.compose.runtime.MutableState<Boolean>, avisos: Avisos) {
     val c = LocalEstudio.current.c
-    val avisos = Avisos(LocalSnackbar.current, rememberCoroutineScope())
-    var menu by remember { mutableStateOf(false) }
-
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = if (anchas) Modifier.fillMaxWidth() else Modifier) {
-        BotonContorno(
-            "Hecho",
-            {
-                avisos.intentar {
-                    editarAccion(c, accionId, CambiosAccion(proximaCumplida = true))
-                    avisos.avisar("Marcada como hecha") { editarAccion(c, accionId, CambiosAccion(proximaCumplida = false)) }
-                }
-            },
-            if (anchas) Modifier.weight(1f) else Modifier,
-            icono = Iconos.Check,
-        )
-        Box(if (anchas) Modifier.weight(1f) else Modifier) {
-            BotonContorno("Posponer", { menu = true }, if (anchas) Modifier.fillMaxWidth() else Modifier)
-            DropdownMenu(menu, { menu = false }) {
-                for (n in listOf(1, 3, 5, 10)) {
-                    DropdownMenuItem(
-                        text = { Text(if (n == 1) "1 día hábil" else "$n días hábiles") },
-                        onClick = {
-                            menu = false
-                            // Se pospone desde hoy si ya venció; si no, desde su fecha
-                            val nueva = d.calendario.sumarHabiles(if (fecha < d.hoy) d.hoy else fecha, n)
-                            avisos.intentar {
-                                editarAccion(c, accionId, CambiosAccion(proximaFecha = Campo(nueva)))
-                                avisos.avisar("Pospuesta al ${fechaCorta(nueva)}") { editarAccion(c, accionId, CambiosAccion(proximaFecha = Campo(fecha))) }
-                            }
-                        },
-                    )
+        ConTooltip("Hecho", "H", if (anchas) Modifier.weight(1f) else Modifier) {
+            BotonContorno("Hecho", alHecho, if (anchas) Modifier.fillMaxWidth() else Modifier, icono = Iconos.Check)
+        }
+        ConTooltip("Posponer", "P", if (anchas) Modifier.weight(1f) else Modifier) {
+            Box {
+                BotonContorno("Posponer", { menu.value = true }, if (anchas) Modifier.fillMaxWidth() else Modifier)
+                DropdownMenu(menu.value, { menu.value = false }) {
+                    for (n in listOf(1, 3, 5, 10)) {
+                        DropdownMenuItem(
+                            text = { Text(if (n == 1) "1 día hábil" else "$n días hábiles") },
+                            onClick = {
+                                menu.value = false
+                                // Se pospone desde hoy si ya venció; si no, desde su fecha
+                                val nueva = d.calendario.sumarHabiles(if (fecha < d.hoy) d.hoy else fecha, n)
+                                avisos.intentar {
+                                    editarAccion(c, accionId, CambiosAccion(proximaFecha = Campo(nueva)))
+                                    avisos.avisar("Pospuesta al ${fechaCorta(nueva)}") { editarAccion(c, accionId, CambiosAccion(proximaFecha = Campo(fecha))) }
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -421,23 +625,11 @@ private fun AccionesProxima(accionId: String, fecha: LocalDate, d: Datos, anchas
 
 /** Notificación pendiente: marcarla atendida (con deshacer) o registrar la acción que la atiende. */
 @Composable
-private fun AccionesNotificacion(id: String, d: Datos, anchas: Boolean, alRegistrar: () -> Unit) {
-    val c = LocalEstudio.current.c
-    val avisos = Avisos(LocalSnackbar.current, rememberCoroutineScope())
+private fun AccionesNotificacion(anchas: Boolean, alHecho: () -> Unit, alRegistrar: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = if (anchas) Modifier.fillMaxWidth() else Modifier) {
-        BotonContorno(
-            "Hecho",
-            {
-                avisos.intentar {
-                    c.notificaciones.actualizar(id, Cambios<Notificacion>().fijar("estado", "atendida").fijar("atendida_en", d.hoy))
-                    avisos.avisar("Marcada como atendida") {
-                        c.notificaciones.actualizar(id, Cambios<Notificacion>().fijar("estado", "pendiente").fijar("atendida_en", null as LocalDate?))
-                    }
-                }
-            },
-            if (anchas) Modifier.weight(1f) else Modifier,
-            icono = Iconos.Check,
-        )
+        ConTooltip("Hecho", "H", if (anchas) Modifier.weight(1f) else Modifier) {
+            BotonContorno("Hecho", alHecho, if (anchas) Modifier.fillMaxWidth() else Modifier, icono = Iconos.Check)
+        }
         BotonContorno("Registrar acción", alRegistrar, if (anchas) Modifier.weight(1f) else Modifier)
     }
 }
@@ -446,8 +638,9 @@ private fun AccionesNotificacion(id: String, d: Datos, anchas: Boolean, alRegist
 private fun ColumnaLateral(
     d: Datos,
     nuevas: List<Notificacion>,
-    audiencias: List<pe.expedita.domain.Audiencia>,
-    ultimas: List<pe.expedita.domain.Accion>,
+    totalNuevas: Int,
+    proxima: pe.expedita.domain.Audiencia?,
+
     alAbrir: (String) -> Unit,
     alIr: (Any) -> Unit,
     alRegistrar: (RutaRegistrar) -> Unit,
@@ -456,8 +649,8 @@ private fun ColumnaLateral(
     val x = ExpeditaTema.colores
     Seccion(
         "Nuevo en el SINOE",
-        cantidad = nuevas.size.takeIf { it > 0 },
-        accion = { BotonTexto("Ver todas", { alIr(RutaBandeja()) }) },
+        cantidad = totalNuevas.takeIf { it > 0 },
+        accion = { BotonTexto(if (totalNuevas > nuevas.size) "Ver los $totalNuevas" else "Ver todas", { alIr(RutaBandeja()) }) },
     ) {
         if (nuevas.isEmpty()) {
             Text("Nada nuevo por revisar.", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall, color = x.grafito)
@@ -466,11 +659,16 @@ private fun ColumnaLateral(
                 for (n in nuevas) {
                     val exp = n.expedienteId?.let { d.expPorId[it] }
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(n.asunto.ifEmpty { "Notificación" }, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            // «Nuevo»: llegó en los últimos 2 días
+                            if (n.recibido >= sumarDias(d.hoy, -2)) PuntoNuevo()
+                            Text(n.asunto.ifEmpty { "Notificación" }, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (exp != null) Mono(etiquetaExp(exp), color = x.grafito) else Mono(n.numero, color = x.grafito)
                             Text("· ${fecha(n.recibido)}", style = MaterialTheme.typography.bodySmall, color = x.grafito, maxLines = 1)
                         }
+                        if (n.vencimiento == null) SugerenciaPlazo(n, d) { alDefinir(n) }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (n.vencimiento == null) BotonContorno("Definir plazo", { alDefinir(n) })
                             BotonContorno("Registrar acción", { alRegistrar(RutaRegistrar(notificacionId = n.id)) })
@@ -483,15 +681,15 @@ private fun ColumnaLateral(
         BotonTexto("Nueva notificación", { alIr(RutaBandeja(nueva = true)) })
     }
     Seccion(
-        "Audiencias",
-        cantidad = audiencias.size.takeIf { it > 0 },
+        "Próxima audiencia",
+        
         accion = { BotonTexto("Ver agenda", { alIr(RutaAgenda()) }) },
     ) {
-        if (audiencias.isEmpty()) {
+        if (proxima == null) {
             Text("Sin audiencias programadas.", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall, color = x.grafito)
         } else {
             Lista {
-                for (a in audiencias) {
+                for (a in listOf(proxima)) {
                     Row(
                         Modifier.fillMaxWidth().clickable { alAbrir(a.expedienteId) }.padding(horizontal = 16.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -516,22 +714,61 @@ private fun ColumnaLateral(
             }
         }
     }
-    Seccion("Últimas acciones") {
-        if (ultimas.isEmpty()) {
-            Text("Aún no hay acciones registradas.", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall, color = x.grafito)
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(horizontal = 4.dp)) {
-                for (a in ultimas) {
-                    Row(Modifier.clickable { alAbrir(a.expedienteId) }, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(Modifier.padding(top = 6.dp).size(8.dp).clip(CircleShape).background(x.sello))
-                        Column {
-                            Text(a.tipo.texto, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
-                            Text(
-                                "${fecha(a.fecha)} · ${a.responsable} · ${etiquetaExp(d.expPorId[a.expedienteId])}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = x.grafito,
-                            )
+}
+
+/**
+ * «Empieza aquí»: lista de pasos con barra de progreso. Cada paso lleva directo a hacerlo; al completarse se dibuja su check
+ * y, cuando todo está listo, la tarjeta se va sola con un fundido. Se puede descartar con la X (se recuerda en el dispositivo).
+ */
+@Composable
+private fun EmpiezaAqui(alNavegar: (String) -> Unit) {
+    val g = rememberGuia()
+    val x = ExpeditaTema.colores
+    // Al terminar todo se deja ver el último check (900 ms) y la tarjeta se desvanece.
+    var visible by remember { mutableStateOf(!(g.completo || g.oculta)) }
+    LaunchedEffect(g.completo, g.oculta) {
+        if (g.oculta) visible = false
+        else if (g.completo) { delay(900); visible = false }
+        else visible = true
+    }
+    AnimatedVisibility(visible, enter = fadeIn(tweenCorto()), exit = fadeOut(tweenCorto())) {
+        Column(
+            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(x.hoja).border(1.dp, x.linea, MaterialTheme.shapes.large)
+                .padding(start = 16.dp, top = 8.dp, bottom = 12.dp, end = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Empieza aquí · ${g.hechos} de ${g.total}", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                BotonTexto("Ver todos", { alNavegar("/primeros-pasos") })
+                BotonIcono(Iconos.Cerrar, "Descartar «Empieza aquí»", { g.ocultar(true) })
+            }
+            Box(Modifier.padding(end = 12.dp)) { BarraProgreso(g.hechos, g.total) }
+            Column(Modifier.padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                // Solo lo que falta (hasta 3): lo hecho ya no ocupa lugar; queda resumido en la barra y el contador.
+                val pendientes = g.pasos.filter { !it.hecho }.take(3)
+                for (paso in pendientes) {
+                    val t = TEXTO_PASO[paso.id.id] ?: continue
+                    val ir: () -> Unit = { if (t.accion.a == "#recorrido") pe.expedita.ui.primerospasos.abrirRecorrido() else alNavegar(t.accion.a) }
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = altoControl()).clip(MaterialTheme.shapes.small).anilloFoco(MaterialTheme.shapes.small)
+                            .clickable(role = Role.Button, onClickLabel = t.titulo, onClick = ir)
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Box(Modifier.size(20.dp).clip(CircleShape).border(1.5.dp, if (paso.hecho) x.musgo else x.bordeControl, CircleShape), contentAlignment = Alignment.Center) {
+                            if (paso.hecho) CheckAnimado(true, tamaño = 16.dp)
                         }
+                        Text(
+                            t.titulo,
+                            Modifier.weight(1f, fill = false),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (paso.hecho) x.grafito else x.textoCuerpo,
+                            textDecoration = if (paso.hecho) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Icon(Iconos.Derecha, null, Modifier.size(16.dp), tint = x.grafito)
                     }
                 }
             }
@@ -539,24 +776,65 @@ private fun ColumnaLateral(
     }
 }
 
-/** Tarjeta de primeros pasos (Inicio.tsx): se muestra mientras la guía no esté completa ni oculta. */
-@Composable
-private fun TarjetaGuia(alNavegar: (String) -> Unit) {
-    val g = rememberGuia()
-    if (g.completo || g.oculta) return
-    val sig = g.siguiente
-    val texto = sig?.let { TEXTO_PASO[it.id.id] }
-    Tarjeta {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Primeros pasos · ${g.hechos} de ${g.total}", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
-            BarraProgreso(g.hechos, g.total)
-            if (texto != null) {
-                Text("Siguiente: ${texto.titulo}", style = MaterialTheme.typography.bodyMedium, color = ExpeditaTema.colores.grafito)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BotonContorno("Continuar", { alNavegar("/primeros-pasos") })
-                BotonTexto("Ocultar", { g.ocultar(true) })
-            }
-        }
+/**
+ * Días seguidos sin plazos vencidos («12 días al día»). No hay historial de vencimientos en los datos, así que se lleva un
+ * contador local (clave `expedita.hoy.racha` = «fecha|días»): cada día que se abre Hoy sin vencidos suma uno si el día
+ * anterior también cumplía; con vencidos vuelve a 0 sin mensaje. Solo cuenta los días en que se abrió la app.
+ */
+private fun actualizarRacha(hoy: LocalDate, hayVencidos: Boolean): Int {
+    val clave = "expedita.hoy.racha"
+    val (ultima, n) = leerPrefLocal(clave)?.split('|')?.let { p ->
+        runCatching { LocalDate.parse(p[0]) to p[1].toInt() }.getOrNull()
+    } ?: (null to 0)
+    val nuevo = when {
+        hayVencidos -> 0
+        ultima == hoy -> n
+        ultima != null && sumarDias(ultima, 1) == hoy -> n + 1
+        else -> 1
     }
+    if (ultima != hoy || nuevo != n) guardarPrefLocal(clave, "$hoy|$nuevo")
+    return nuevo
+}
+
+/** Texto de la racha: discreto, con un hito sutil cada 7 días. */
+private fun textoRacha(n: Int): String? = when {
+    n < 2 -> null
+    n % 7 == 0 -> "$n días al día · ${if (n == 7) "una semana" else "${n / 7} semanas"}"
+    else -> "$n días al día"
+}
+
+/**
+ * Sugerencia en línea para una notificación sin plazo: «Sugerido: 5 días hábiles · vence vie 11 · Definir».
+ * Usa el mismo cálculo del dominio ([previsualizarPlazo]) cuando la notificación ya tiene tipo de acto; si no, solo invita a definirlo.
+ * Se descarta con la X y no vuelve (se recuerda en el dispositivo por notificación).
+ */
+@Composable
+private fun SugerenciaPlazo(n: Notificacion, d: Datos, alDefinir: () -> Unit) {
+    val descartada = rememberPrefBooleana("expedita.sugerencia.${n.id}")
+    if (descartada.value) return
+    val x = ExpeditaTema.colores
+    val computo = remember(n.id, n.actoId, n.recibido, n.casilla) { previsualizarPlazo(d.calendario, n.recibido, n.casilla, n.actoId) }
+    val texto = if (computo != null) {
+        val unidad = if (computo.unidad == pe.expedita.domain.plazos.UnidadPlazo.HABILES) plural(computo.dias, "día hábil", "días hábiles") else plural(computo.dias, "día", "días")
+        "Sugerido: $unidad · vence ${fechaCorta(computo.vencimiento)}"
+    } else {
+        "Sin plazo todavía"
+    }
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.primaryContainer).padding(start = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(texto, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = x.textoCuerpo, maxLines = 2)
+        BotonTexto("Definir", alDefinir)
+        BotonIcono(Iconos.Cerrar, "Descartar la sugerencia", { descartada.value = true })
+    }
+}
+
+/** Pliega la fila (shrink + fundido, 200 ms) al marcar «Hecho»; con movimiento reducido, solo fundido. */
+@Composable
+private fun PlegableAlHecho(visible: Boolean, contenido: @Composable () -> Unit) {
+    androidx.compose.animation.AnimatedVisibility(
+        visible = visible,
+        exit = if (reducirMovimiento()) fadeOut(tweenCorto()) else androidx.compose.animation.shrinkVertically(tweenCorto()) + fadeOut(tweenCorto()),
+    ) { contenido() }
 }

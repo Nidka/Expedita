@@ -40,8 +40,12 @@ import pe.expedita.domain.EstadoExpediente
 import pe.expedita.domain.ModalidadAudiencia
 import pe.expedita.domain.avance.AvanceCliente
 import pe.expedita.domain.plazos.VIAS
-import pe.expedita.ui.componentes.Michi
-import pe.expedita.ui.componentes.Pose
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.border
+import pe.expedita.ui.tema.tweenCorto
 import pe.expedita.ui.componentes.Separador
 import pe.expedita.ui.fecha
 import pe.expedita.ui.fechaLarga
@@ -77,9 +81,10 @@ fun PantallaAvance(c: Contenedor, token: String) {
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.widthIn(max = 672.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(32.dp)) {
-            when (val e = estado) {
+            AnimatedContent(estado, transitionSpec = { fadeIn(tweenCorto()) togetherWith fadeOut(tweenCorto()) }, label = "avance") { e ->
+            when (e) {
                 EstadoAvance.Cargando -> Column(Modifier.fillMaxWidth().padding(vertical = 64.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Michi(Pose.CORRIENDO, Modifier.size(96.dp))
+                    pe.expedita.ui.tema.SimboloExpedita(Modifier.height(40.dp), color = pe.expedita.ui.tema.ExpeditaTema.colores.grafito)
                     Text("Cargando…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 EstadoAvance.Error -> Column(
@@ -87,7 +92,7 @@ fun PantallaAvance(c: Contenedor, token: String) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Michi(Pose.ESPALDAS, Modifier.size(112.dp))
+                    androidx.compose.material3.Icon(pe.expedita.ui.tema.Iconos.Ojo, contentDescription = null, Modifier.size(32.dp), tint = pe.expedita.ui.tema.ExpeditaTema.colores.grafito)
                     Text("Este enlace no está disponible", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold), textAlign = TextAlign.Center)
                     Text(
                         "Puede que haya vencido o que el estudio lo haya desactivado. Pida un enlace nuevo a su abogado.",
@@ -97,7 +102,8 @@ fun PantallaAvance(c: Contenedor, token: String) {
                         textAlign = TextAlign.Center,
                     )
                 }
-                is EstadoAvance.Ok -> Contenido(e.a)
+                is EstadoAvance.Ok -> Column(verticalArrangement = Arrangement.spacedBy(32.dp)) { Contenido(e.a) }
+            }
             }
         }
     }
@@ -223,11 +229,9 @@ private fun Dato(k: String, v: String) {
 
 @Composable
 private fun TarjetaAvance(contenido: @Composable () -> Unit) {
-    Card(
-        Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    val x = pe.expedita.ui.tema.ExpeditaTema.colores
+    Column(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(x.hoja).border(1.dp, x.linea, MaterialTheme.shapes.large),
     ) { contenido() }
 }
 

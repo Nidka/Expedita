@@ -14,3 +14,6 @@ expect fun seleccionarArchivo(extensiones: String, alElegir: (nombre: String, by
 
 /** Dirección con la que se abrió la app («/avance/<token>», «/privacidad»…). Web: `location.pathname` o, si el hash empieza por `#/`, el hash. Android/iOS: vacía. */
 expect fun rutaInicial(): String
+
+/** Si el sistema pide reducir el movimiento (web: `prefers-reduced-motion`). Android/iOS: falso por ahora. */
+expect fun prefiereReducirMovimiento(): Boolean

@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.graphics.SolidColor
 import pe.expedita.ui.tema.ExpeditaTema
+import pe.expedita.ui.tema.anilloFoco
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +54,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -92,7 +98,7 @@ fun CampoFecha(
         CajaCampo(
             error = error != null,
             enfocado = false,
-            modifier = Modifier.clickable(enabled = habilitado, role = Role.Button, onClickLabel = "Elegir fecha: $etiqueta") { abierto = true },
+            modifier = Modifier.anilloFoco(MaterialTheme.shapes.small).clickable(enabled = habilitado, role = Role.Button, onClickLabel = "Elegir fecha: $etiqueta") { abierto = true },
         ) {
             val x = ExpeditaTema.colores
             Text(
@@ -227,7 +233,7 @@ fun horaValida(t: String): Boolean {
 @Composable
 fun CasillaTexto(marcada: Boolean, alCambiar: (Boolean) -> Unit, texto: String, modifier: Modifier = Modifier) {
     Row(
-        modifier.clickable(role = Role.Checkbox) { alCambiar(!marcada) },
+        modifier.anilloFoco(MaterialTheme.shapes.extraSmall).clickable(role = Role.Checkbox) { alCambiar(!marcada) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Checkbox(marcada, null)
@@ -246,6 +252,7 @@ fun DialogoForm(
 ) {
     if (pe.expedita.ui.esCompacto()) {
         Dialog(onDismissRequest = alCerrar, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            pe.expedita.ui.tema.AparecerDialogo(Modifier.fillMaxSize()) {
             Surface(Modifier.fillMaxSize(), color = ExpeditaTema.colores.hoja) {
                 Column(Modifier.fillMaxSize().systemBarsPadding()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -271,10 +278,12 @@ fun DialogoForm(
                     )
                 }
             }
+            }
         }
         return
     }
     Dialog(onDismissRequest = alCerrar, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        pe.expedita.ui.tema.AparecerDialogo {
         Surface(
             Modifier.padding(12.dp).widthIn(max = 560.dp).fillMaxWidth(),
             shape = MaterialTheme.shapes.large,
@@ -295,6 +304,7 @@ fun DialogoForm(
                 HorizontalDivider(color = ExpeditaTema.colores.linea)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically, content = pie)
             }
+        }
         }
     }
 }
@@ -365,11 +375,11 @@ fun CajaCampo(modifier: Modifier = Modifier, error: Boolean = false, enfocado: B
     val x = ExpeditaTema.colores
     val borde = when {
         error -> BorderStroke(1.5.dp, x.lacre)
-        enfocado -> BorderStroke(1.5.dp, x.sello)
-        else -> BorderStroke(1.dp, x.bordeControl)
+        enfocado -> BorderStroke(2.dp, x.sello)
+        else -> BorderStroke(x.anchoBordeControl, x.bordeControl)
     }
     Row(
-        modifier.fillMaxWidth().heightIn(min = 44.dp).clip(MaterialTheme.shapes.small).background(x.hoja)
+        modifier.fillMaxWidth().heightIn(min = pe.expedita.ui.tema.altoCampo()).clip(MaterialTheme.shapes.small).background(x.hoja)
             .border(borde, MaterialTheme.shapes.small).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -377,7 +387,23 @@ fun CajaCampo(modifier: Modifier = Modifier, error: Boolean = false, enfocado: B
     )
 }
 
-/** Campo de texto de una línea con el estilo del design system. [mono] usa Geist Mono; [final] es un slot a la derecha. */
+/**
+ * Error que se muestra: el que manda el formulario ([error]) o, si no hay, el de [validar] pero solo después de
+ * que la persona salió del campo (no mientras escribe).
+ */
+@Composable
+private fun errorAlSalir(enfocado: Boolean, valor: String, error: String?, validar: ((String) -> String?)?): String? {
+    var estuvo by remember { mutableStateOf(false) }
+    var tocado by remember { mutableStateOf(false) }
+    LaunchedEffect(enfocado) { if (enfocado) estuvo = true else if (estuvo) tocado = true }
+    return error ?: if (tocado && validar != null) validar(valor) else null
+}
+
+/**
+ * Campo de texto de una línea con el estilo del design system. [mono] usa Geist Mono; [final] es un slot a la derecha.
+ * [validar] se evalúa al salir del campo (mensaje en Lacre debajo, borde Lacre y `error` semántico).
+ * [formato] recibe (texto, cursor) y devuelve el texto formateado con su cursor (p. ej. número de expediente).
+ */
 @Composable
 fun CampoTexto(
     valor: String,
@@ -390,32 +416,59 @@ fun CampoTexto(
     teclado: KeyboardType = KeyboardType.Text,
     mono: Boolean = false,
     habilitado: Boolean = true,
+    validar: ((String) -> String?)? = null,
+    formato: ((String, Int) -> Pair<String, Int>)? = null,
     final: @Composable (() -> Unit)? = null,
 ) {
     val interaccion = remember { MutableInteractionSource() }
     val enfocado by interaccion.collectIsFocusedAsState()
     val estilo = (if (mono) ExpeditaTema.mono else MaterialTheme.typography.bodyMedium).copy(color = MaterialTheme.colorScheme.onSurface)
-    EtiquetaCampo(etiqueta, modifier, error, ayuda) {
-        CajaCampo(error = error != null, enfocado = enfocado) {
-            BasicTextField(
-                valor,
-                alCambiar,
-                Modifier.weight(1f),
-                enabled = habilitado,
-                singleLine = true,
-                textStyle = estilo,
-                cursorBrush = SolidColor(ExpeditaTema.colores.sello),
-                keyboardOptions = KeyboardOptions(keyboardType = teclado),
-                interactionSource = interaccion,
-                decorationBox = { interno ->
-                    Box(Modifier.heightIn(min = 44.dp), contentAlignment = Alignment.CenterStart) {
-                        if (valor.isEmpty() && placeholder != null) {
-                            Text(placeholder, style = estilo, color = ExpeditaTema.colores.grafito, maxLines = 1)
-                        }
-                        interno()
-                    }
-                },
-            )
+    val mensaje = errorAlSalir(enfocado, valor, error, validar)
+    val marca: @Composable (@Composable () -> Unit) -> Unit = { interno ->
+        Box(Modifier.heightIn(min = pe.expedita.ui.tema.altoCampo()), contentAlignment = Alignment.CenterStart) {
+            if (valor.isEmpty() && placeholder != null) {
+                Text(placeholder, style = estilo, color = ExpeditaTema.colores.grafito, maxLines = 1)
+            }
+            interno()
+        }
+    }
+    val semantica = Modifier.semantics { if (mensaje != null) error(mensaje) }
+    EtiquetaCampo(etiqueta, modifier, mensaje, ayuda) {
+        CajaCampo(error = mensaje != null, enfocado = enfocado) {
+            if (formato == null) {
+                BasicTextField(
+                    valor,
+                    alCambiar,
+                    Modifier.weight(1f).then(semantica),
+                    enabled = habilitado,
+                    singleLine = true,
+                    textStyle = estilo,
+                    cursorBrush = SolidColor(ExpeditaTema.colores.sello),
+                    keyboardOptions = KeyboardOptions(keyboardType = teclado),
+                    interactionSource = interaccion,
+                    decorationBox = { interno -> marca(interno) },
+                )
+            } else {
+                // Con formato hace falta controlar el cursor: se guarda un TextFieldValue y se resincroniza si el valor cambia desde fuera.
+                var campo by remember { mutableStateOf(TextFieldValue(valor, TextRange(valor.length))) }
+                if (campo.text != valor) campo = TextFieldValue(valor, TextRange(valor.length))
+                BasicTextField(
+                    campo,
+                    { nuevo ->
+                        val (texto, cursor) = formato(nuevo.text, nuevo.selection.end)
+                        campo = if (texto == nuevo.text) nuevo else TextFieldValue(texto, TextRange(cursor))
+                        if (texto != valor) alCambiar(texto)
+                    },
+                    Modifier.weight(1f).then(semantica),
+                    enabled = habilitado,
+                    singleLine = true,
+                    textStyle = estilo,
+                    cursorBrush = SolidColor(ExpeditaTema.colores.sello),
+                    keyboardOptions = KeyboardOptions(keyboardType = teclado),
+                    interactionSource = interaccion,
+                    decorationBox = { interno -> marca(interno) },
+                )
+            }
             final?.invoke()
         }
     }
@@ -435,16 +488,18 @@ fun CampoTextoLargo(
     ayuda: String? = null,
     mono: Boolean = false,
     habilitado: Boolean = true,
+    validar: ((String) -> String?)? = null,
 ) {
     val interaccion = remember { MutableInteractionSource() }
     val enfocado by interaccion.collectIsFocusedAsState()
+    val mensaje = errorAlSalir(enfocado, valor, error, validar)
     val estilo = (if (mono) ExpeditaTema.mono else MaterialTheme.typography.bodyMedium).copy(color = MaterialTheme.colorScheme.onSurface)
-    EtiquetaCampo(etiqueta, modifier.fillMaxWidth(), error, ayuda) {
-        CajaCampo(error = error != null, enfocado = enfocado) {
+    EtiquetaCampo(etiqueta, modifier.fillMaxWidth(), mensaje, ayuda) {
+        CajaCampo(error = mensaje != null, enfocado = enfocado) {
             BasicTextField(
                 valor,
                 alCambiar,
-                Modifier.weight(1f),
+                Modifier.weight(1f).semantics { if (mensaje != null) error(mensaje) },
                 enabled = habilitado,
                 minLines = minLineas,
                 maxLines = maxOf(maxLineas, minLineas),
@@ -452,7 +507,7 @@ fun CampoTextoLargo(
                 cursorBrush = SolidColor(ExpeditaTema.colores.sello),
                 interactionSource = interaccion,
                 decorationBox = { interno ->
-                    Box(Modifier.heightIn(min = 44.dp).padding(vertical = 10.dp), contentAlignment = Alignment.TopStart) {
+                    Box(Modifier.heightIn(min = pe.expedita.ui.tema.altoCampo()).padding(vertical = 10.dp), contentAlignment = Alignment.TopStart) {
                         if (valor.isEmpty() && placeholder != null) Text(placeholder, style = estilo, color = ExpeditaTema.colores.grafito)
                         interno()
                     }
@@ -467,14 +522,14 @@ fun CampoTextoLargo(
 fun ChipFiltro(texto: String, seleccionado: Boolean, alPulsar: () -> Unit, modifier: Modifier = Modifier, habilitado: Boolean = true) {
     val x = ExpeditaTema.colores
     Box(
-        modifier.heightIn(min = 40.dp).clip(MaterialTheme.shapes.small)
+        modifier.heightIn(min = pe.expedita.ui.componentes.altoControl()).clip(MaterialTheme.shapes.small).anilloFoco(MaterialTheme.shapes.small)
             .selectable(seleccionado, enabled = habilitado, role = Role.Tab, onClick = alPulsar),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier.height(36.dp).clip(MaterialTheme.shapes.small)
                 .background(if (seleccionado) x.tinta else x.hoja)
-                .border(if (seleccionado) BorderStroke(1.dp, x.tinta) else BorderStroke(1.dp, x.bordeControl), MaterialTheme.shapes.small)
+                .border(if (seleccionado) BorderStroke(1.dp, x.tinta) else BorderStroke(x.anchoBordeControl, x.bordeControl), MaterialTheme.shapes.small)
                 .padding(horizontal = 14.dp),
             contentAlignment = Alignment.Center,
         ) {

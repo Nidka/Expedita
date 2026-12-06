@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -37,6 +40,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -71,7 +75,14 @@ import pe.expedita.ui.primerospasos.PantallaPrimerosPasos
 import pe.expedita.ui.privacidad.PantallaPrivacidad
 import pe.expedita.ui.reportes.PantallaReportes
 import pe.expedita.ui.tema.IconosEstudio
-import pe.expedita.ui.componentes.Michi
+import pe.expedita.ui.tema.ModoEntrada
+import pe.expedita.ui.tema.anilloFoco
+import pe.expedita.ui.tema.rememberPrefBooleana
+import pe.expedita.ui.tema.entradaPliegue
+import pe.expedita.ui.tema.salidaPliegue
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import pe.expedita.ui.bandeja.LocalSinoe
 import pe.expedita.ui.bandeja.PantallaBandeja
 import pe.expedita.ui.bandeja.SinoeEstado
@@ -104,7 +115,6 @@ import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.utf16CodePoint
 import kotlin.time.Duration.Companion.milliseconds
 import androidx.compose.ui.input.key.type
-import pe.expedita.ui.componentes.Pose
 import pe.expedita.ui.expedientes.PantallaExpedientes
 import pe.expedita.ui.expedientes.PantallaFicha
 import pe.expedita.ui.hoy.PantallaHoy
@@ -128,24 +138,27 @@ private class Destino(
     val tecla: Char? = null,
 )
 
-private const val GRUPO_DIA = "Día a día"
-private const val GRUPO_CASOS = "Casos"
+/** Los cuatro destinos principales van siempre visibles; el resto, en dos grupos plegables. */
+private const val GRUPO_PRINCIPAL = ""
+private const val GRUPO_HERRAMIENTAS = "Herramientas"
 private const val GRUPO_ESTUDIO = "Estudio"
+private val GRUPOS_PLEGABLES = listOf(GRUPO_HERRAMIENTAS, GRUPO_ESTUDIO)
 
 private val DESTINOS = listOf(
-    Destino("Hoy", "Hoy", Iconos.Hoy, RutaHoy, true, GRUPO_DIA, tecla = 'h'),
-    Destino("Notificaciones", "Avisos", IconosCasos.Campana, RutaBandeja(), true, GRUPO_DIA, insignia = true, tecla = 'n'),
-    Destino("Agenda", "Agenda", Iconos.Agenda, RutaAgenda(), true, GRUPO_DIA, tecla = 'a'),
-    Destino("Visitas", "Visitas", IconosCasos.Mapa, RutaVisitas, false, GRUPO_DIA, tecla = 'v'),
-    Destino("Ronda CEJ", "Ronda", IconosCasos.Ronda, RutaRonda, false, GRUPO_DIA, tecla = 'o'),
-    Destino("Expedientes", "Expedientes", Iconos.Expedientes, RutaExpedientes(), true, GRUPO_CASOS, tecla = 'e'),
-    Destino("Registrar acción", "Registrar", Iconos.Registrar, RutaRegistrar(), false, GRUPO_CASOS),
-    Destino("Escritos", "Escritos", IconosEstudio.Escritos, RutaEscritos(), false, GRUPO_CASOS, tecla = 's'),
-    Destino("Calculadora", "Plazos", IconosCasos.Calculadora, RutaCalculadora, false, GRUPO_CASOS, tecla = 'l'),
+    Destino("Hoy", "Hoy", Iconos.Hoy, RutaHoy, true, GRUPO_PRINCIPAL, tecla = 'h'),
+    Destino("Notificaciones", "Avisos", IconosCasos.Campana, RutaBandeja(), true, GRUPO_PRINCIPAL, insignia = true, tecla = 'n'),
+    Destino("Agenda", "Agenda", Iconos.Agenda, RutaAgenda(), true, GRUPO_PRINCIPAL, tecla = 'a'),
+    Destino("Expedientes", "Expedientes", Iconos.Expedientes, RutaExpedientes(), true, GRUPO_PRINCIPAL, tecla = 'e'),
+    Destino("Registrar acción", "Registrar", Iconos.Registrar, RutaRegistrar(), false, GRUPO_HERRAMIENTAS),
+    Destino("Escritos", "Escritos", IconosEstudio.Escritos, RutaEscritos(), false, GRUPO_HERRAMIENTAS, tecla = 's'),
+    Destino("Calculadora", "Plazos", IconosCasos.Calculadora, RutaCalculadora, false, GRUPO_HERRAMIENTAS, tecla = 'l'),
+    Destino("Visitas", "Visitas", IconosCasos.Mapa, RutaVisitas, false, GRUPO_HERRAMIENTAS, tecla = 'v'),
+    Destino("Ronda CEJ", "Ronda", IconosCasos.Ronda, RutaRonda, false, GRUPO_HERRAMIENTAS, tecla = 'o'),
+    Destino("Asistente", "Asistente", IconosEstudio.Asistente, RutaAsistente, false, GRUPO_HERRAMIENTAS, tecla = 'i'),
     Destino("Panel", "Panel", IconosEstudio.Panel, RutaPanel, false, GRUPO_ESTUDIO, tecla = 'p'),
     Destino("Reportes", "Reportes", IconosEstudio.Reportes, RutaReportes, false, GRUPO_ESTUDIO, tecla = 'r'),
-    Destino("Asistente", "Asistente", IconosEstudio.Asistente, RutaAsistente, false, GRUPO_ESTUDIO, tecla = 'i'),
-    Destino("Ajustes", "Ajustes", IconosEstudio.Ajustes, RutaAjustes(), false, GRUPO_ESTUDIO, soloAdmin = true, tecla = 'c'),
+    Destino("Equipo", "Equipo", IconosEstudio.Cuenta, RutaAjustes("equipo"), false, GRUPO_ESTUDIO, soloAdmin = true),
+    Destino("Ajustes", "Ajustes", IconosEstudio.Ajustes, RutaAjustes(), false, GRUPO_ESTUDIO, tecla = 'c'),
 )
 
 /** Va al pie del menú lateral, fuera de los grupos. */
@@ -172,22 +185,31 @@ private fun NavDestination?.esDe(ruta: Any): Boolean =
         else -> false
     }
 
+/** Dónde está la persona: la pantalla y, en Ajustes, la sección (para distinguir «Equipo» de «Ajustes»). */
+private class Ubicacion(val destino: NavDestination?, val pestana: String?) {
+    fun esDe(ruta: Any): Boolean =
+        if (ruta is RutaAjustes) destino != null && destino.hasRoute<RutaAjustes>() && ((ruta.pestana == "equipo") == (pestana == "equipo"))
+        else destino.esDe(ruta)
+}
+
 /** Marco de la app: barra inferior en pantallas estrechas, rail lateral en las anchas. */
 @Composable
 fun Shell(estudio: EstudioEnVivo) {
     val nav = rememberNavController()
     val snackbar = remember { SnackbarHostState() }
+    val transiciones = pe.expedita.ui.tema.transicionesPagina()
     val alcance = androidx.compose.runtime.rememberCoroutineScope()
     val avisar: (String) -> Unit = { texto -> alcance.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(texto) } }
     val sesionApp = LocalSesionApp.current
     var buscando by remember { mutableStateOf(false) }
     var audiencia by remember { mutableStateOf<Pair<Boolean, String?>>(false to null) }
-    val sinoe = remember(estudio) { SinoeEstado(estudio, avisar) }
+    val sinoe = remember(estudio) { SinoeEstado(estudio) { texto -> avisar(texto) } }
     val datosVivos by estudio.datos.collectAsState()
     val pendientes = datosVivos.notificaciones.count { it.estado == pe.expedita.domain.EstadoNotificacion.PENDIENTE }
     androidx.compose.runtime.LaunchedEffect(sinoe) { sinoe.vigilar() }
     val entrada by nav.currentBackStackEntryAsState()
-    val actual = entrada?.destination
+    val pestanaAjustes = entrada?.takeIf { it.destination.hasRoute<RutaAjustes>() }?.let { e -> runCatching { e.toRoute<RutaAjustes>().pestana }.getOrNull() }
+    val actual = Ubicacion(entrada?.destination, pestanaAjustes)
     val esAdmin = datosVivos.sesion.miembro.rol == Rol.ADMIN
     val destinos = remember(esAdmin) { DESTINOS.filter { !it.soloAdmin || esAdmin } }
 
@@ -254,12 +276,16 @@ fun Shell(estudio: EstudioEnVivo) {
                 awaitPointerEventScope {
                     while (true) {
                         val e = awaitPointerEvent(PointerEventPass.Initial)
-                        if (e.type == PointerEventType.Press) runCatching { foco.requestFocus() }
+                        if (e.type == PointerEventType.Press) { ModoEntrada.porTeclado = false; runCatching { foco.requestFocus() } }
                     }
                 }
             }
             .onPreviewKeyEvent { ev ->
-            if (ev.type == KeyEventType.KeyDown && (ev.isCtrlPressed || ev.isMetaPressed) && ev.key == Key.K) {
+            if (ev.type == KeyEventType.KeyDown) ModoEntrada.porTeclado = true
+            if (ev.type == KeyEventType.KeyDown && (ev.isCtrlPressed || ev.isMetaPressed) && ev.key == Key.Comma) {
+                ir(RutaAjustes("accesibilidad"))
+                true
+            } else if (ev.type == KeyEventType.KeyDown && (ev.isCtrlPressed || ev.isMetaPressed) && ev.key == Key.K) {
                 buscando = !buscando
                 true
             } else {
@@ -284,13 +310,13 @@ fun Shell(estudio: EstudioEnVivo) {
         ) {
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
-                snackbarHost = { SnackbarHost(snackbar) },
+                snackbarHost = { pe.expedita.ui.componentes.AnfitrionAvisos(snackbar) },
                 bottomBar = { if (clase == ClaseAncho.COMPACTO) BarraInferior(destinos.filter { it.pestana }, actual, pendientes, ::ir) },
             ) { relleno ->
                 Row(Modifier.fillMaxSize().padding(relleno)) {
                     if (medio) {
                         RielLateral(
-                            destinos = destinos + DESTINO_AYUDA + DESTINO_CUENTA,
+                            destinos = destinos,
                             actual = actual,
                             pendientes = pendientes,
                             alIr = ::ir,
@@ -307,13 +333,26 @@ fun Shell(estudio: EstudioEnVivo) {
                             alIr = ::ir,
                             alBuscar = { buscando = true },
                             alAtajos = { verAtajos = true },
+                            alAccesibilidad = { ir(RutaAjustes("accesibilidad")) },
                             alSalir = { sesionApp.cerrarSesion() },
                         )
                     }
                     Column(Modifier.weight(1f).fillMaxHeight()) {
-                        if (!amplio && !medio) BarraSuperior(destinos, onBuscar = { buscando = true }, onIr = ::ir, onPrivacidad = { nav.navigate(RutaPrivacidad) }, alAtajos = { verAtajos = true }, demo = sesionApp.demo, salir = { sesionApp.cerrarSesion() })
+                        if (!amplio && !medio) BarraSuperior(destinos, onBuscar = { buscando = true }, onIr = ::ir, onPrivacidad = { nav.navigate(RutaPrivacidad) }, alAtajos = { verAtajos = true }, alAccesibilidad = { ir(RutaAjustes("accesibilidad")) }, demo = sesionApp.demo, salir = { sesionApp.cerrarSesion() })
+                        // Barra fina mientras se cargan los datos del estudio (no hay otro estado de sincronización/guardado en Datos).
+                        pe.expedita.ui.componentes.BarraProgresoFina(datosVivos.cargando)
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                        NavHost(nav, startDestination = RutaHoy, modifier = Modifier.widthIn(max = anchoMaximo()).fillMaxSize()) {
+                        NavHost(
+                            nav,
+                            startDestination = RutaHoy,
+                            modifier = Modifier.widthIn(max = anchoMaximo()).fillMaxSize(),
+                            // Sin animación de tamaño entre pantallas: solo el relevo de fundidos.
+                            sizeTransform = null,
+                            enterTransition = { transiciones.entrada },
+                            exitTransition = { transiciones.salida },
+                            popEnterTransition = { transiciones.entrada },
+                            popExitTransition = { transiciones.salida },
+                        ) {
                             composable<RutaBandeja> { e ->
                                 val r = e.toRoute<RutaBandeja>()
                                 PantallaBandeja(abrirNueva = r.nueva, alAbrir = { nav.navigate(RutaFicha(it)) }, alRegistrar = { nav.navigate(it) })
@@ -366,7 +405,7 @@ fun Shell(estudio: EstudioEnVivo) {
             if (buscando) {
                 Buscador(
                     alCerrar = { buscando = false },
-                    destinos = destinos.map { DestinoBusqueda(it.texto, it.ruta) } + DestinoBusqueda(DESTINO_AYUDA.texto, DESTINO_AYUDA.ruta) +
+                    destinos = destinos.map { DestinoBusqueda(it.texto, it.ruta, atajo = it.tecla?.let { t -> "G ${t.uppercaseChar()}" }) } + DestinoBusqueda(DESTINO_AYUDA.texto, DESTINO_AYUDA.ruta, atajo = "G Y") +
                         TEMAS.map { DestinoBusqueda(it.titulo, RutaAyuda(it.id), grupo = "Ayuda", sub = it.resumen) },
                     alIr = ::ir,
                     alAbrir = { nav.navigate(RutaFicha(it)) },
@@ -380,7 +419,43 @@ fun Shell(estudio: EstudioEnVivo) {
 }
 
 @Composable
-private fun BarraSuperior(destinos: List<Destino>, onBuscar: () -> Unit, onIr: (Any) -> Unit, onPrivacidad: () -> Unit, alAtajos: () -> Unit, demo: Boolean, salir: () -> Unit) {
+private fun TituloGrupoMenu(texto: String) {
+    Text(
+        texto.uppercase(),
+        Modifier.padding(start = 16.dp, top = 8.dp, bottom = 2.dp),
+        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
+        color = ExpeditaTema.colores.grafito,
+    )
+}
+
+/** Entradas de menú de los grupos «Herramientas» y «Estudio» (menú «Más» del celular y de la tableta). */
+@Composable
+private fun EntradasGrupos(destinos: List<Destino>, alElegir: (Destino) -> Unit) {
+    for (g in GRUPOS_PLEGABLES) {
+        val items = destinos.filter { it.grupo == g }
+        if (items.isEmpty()) continue
+        TituloGrupoMenu(g)
+        for (d in items) {
+            DropdownMenuItem(
+                text = { Text(d.texto) },
+                leadingIcon = { Icon(d.icono, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                onClick = { alElegir(d) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun BarraSuperior(
+    destinos: List<Destino>,
+    onBuscar: () -> Unit,
+    onIr: (Any) -> Unit,
+    onPrivacidad: () -> Unit,
+    alAtajos: () -> Unit,
+    alAccesibilidad: () -> Unit,
+    demo: Boolean,
+    salir: () -> Unit,
+) {
     var mas by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -388,13 +463,15 @@ private fun BarraSuperior(destinos: List<Destino>, onBuscar: () -> Unit, onIr: (
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         pe.expedita.ui.tema.LogotipoExpedita(Modifier.weight(1f), tamaño = 24.dp)
-        IconButton(onBuscar) { Icon(Iconos.Buscar, contentDescription = "Buscar") }
+        pe.expedita.ui.componentes.ConTooltip("Buscar", "Ctrl K") { IconButton(onBuscar, Modifier.size(48.dp).anilloFoco(CircleShape)) { Icon(Iconos.Buscar, contentDescription = "Buscar") } }
         Box {
-            IconButton({ mas = true }) { Icon(Iconos.Mas, contentDescription = "Más secciones") }
+            IconButton({ mas = true }, Modifier.size(48.dp).anilloFoco(CircleShape)) { Icon(Iconos.Mas, contentDescription = "Más secciones") }
             DropdownMenu(mas, { mas = false }) {
-                for (d in destinos.filter { !it.pestana && it.ruta !is RutaRegistrar } + listOf(DESTINO_AYUDA, DESTINO_CUENTA)) {
-                    DropdownMenuItem(text = { Text(d.texto) }, onClick = { mas = false; onIr(d.ruta) })
-                }
+                EntradasGrupos(destinos) { mas = false; onIr(it.ruta) }
+                HorizontalDivider(Modifier.padding(vertical = 4.dp), color = ExpeditaTema.colores.linea)
+                DropdownMenuItem(text = { Text(DESTINO_AYUDA.texto) }, onClick = { mas = false; onIr(DESTINO_AYUDA.ruta) })
+                DropdownMenuItem(text = { Text(DESTINO_CUENTA.texto) }, onClick = { mas = false; onIr(DESTINO_CUENTA.ruta) })
+                DropdownMenuItem(text = { Text("Accesibilidad") }, onClick = { mas = false; alAccesibilidad() })
                 DropdownMenuItem(text = { Text("Atajos de teclado") }, onClick = { mas = false; alAtajos() })
                 DropdownMenuItem(text = { Text("Aviso de privacidad") }, onClick = { mas = false; onPrivacidad() })
                 if (!demo) DropdownMenuItem(text = { Text("Salir") }, onClick = { mas = false; salir() })
@@ -403,17 +480,21 @@ private fun BarraSuperior(destinos: List<Destino>, onBuscar: () -> Unit, onIr: (
     }
 }
 
-/** Barra lateral de escritorio (≥ 840 dp): fondo Tinta, logo arriba, ítems de 40 dp, grupos en mayúsculas y usuario abajo. */
+/**
+ * Barra lateral de escritorio (≥ 840 dp): fondo Tinta, logo arriba y ítems de 40 dp. Los cuatro destinos principales
+ * van siempre visibles; «Herramientas» y «Estudio» se pliegan con animación y recuerdan su estado. Ayuda y la cuenta, abajo.
+ */
 @Composable
 private fun BarraLateral(
     destinos: List<Destino>,
-    actual: NavDestination?,
+    actual: Ubicacion,
     pendientes: Int,
     nombre: String,
     demo: Boolean,
     alIr: (Any) -> Unit,
     alBuscar: () -> Unit,
     alAtajos: () -> Unit,
+    alAccesibilidad: () -> Unit,
     alSalir: () -> Unit,
 ) {
     val x = ExpeditaTema.colores
@@ -421,22 +502,17 @@ private fun BarraLateral(
         LogotipoExpedita(Modifier.padding(start = 8.dp, top = 4.dp, bottom = 20.dp), color = x.lateralActivoTexto, tamaño = 26.dp)
         val scroll = rememberScrollState()
         Box(Modifier.weight(1f).fillMaxWidth()) {
-        Column(Modifier.fillMaxSize().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            ItemLateral("Buscar", Iconos.Buscar, false, alBuscar, nota = "Ctrl K")
-            var grupo = ""
-            for (d in destinos) {
-                if (d.grupo != grupo) {
-                    grupo = d.grupo
-                    Text(
-                        grupo.uppercase(),
-                        Modifier.padding(start = 12.dp, top = 16.dp, bottom = 4.dp),
-                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
-                        color = x.lateralGrupo,
-                    )
+            Column(Modifier.fillMaxSize().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                ItemLateral("Buscar", Iconos.Buscar, false, alBuscar, nota = "Ctrl K")
+                for (d in destinos.filter { it.grupo == GRUPO_PRINCIPAL }) {
+                    ItemLateral(d.texto, d.icono, actual.esDe(d.ruta), { alIr(d.ruta) }, cuenta = if (d.insignia) pendientes else 0)
                 }
-                ItemLateral(d.texto, d.icono, actual.esDe(d.ruta), { alIr(d.ruta) }, cuenta = if (d.insignia) pendientes else 0)
+                for (g in GRUPOS_PLEGABLES) {
+                    val items = destinos.filter { it.grupo == g }
+                    if (items.isEmpty()) continue
+                    GrupoPlegable(g, items, actual, alIr)
+                }
             }
-        }
             if (scroll.canScrollBackward) {
                 Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(24.dp).background(Brush.verticalGradient(listOf(x.lateralFondo, Color.Transparent))))
             }
@@ -446,35 +522,67 @@ private fun BarraLateral(
         }
         Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             ItemLateral(DESTINO_AYUDA.texto, DESTINO_AYUDA.icono, actual.esDe(DESTINO_AYUDA.ruta), { alIr(DESTINO_AYUDA.ruta) })
-            ItemLateral("Atajos", Iconos.Buscar, false, alAtajos, nota = "?", icono = false)
             Box(Modifier.padding(vertical = 8.dp).fillMaxWidth().height(1.dp).background(x.lateralActivoFondo))
-            Row(
-                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
-                    .clickable(role = Role.Button, onClickLabel = "Mi cuenta") { alIr(DESTINO_CUENTA.ruta) }
-                    .padding(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Box(Modifier.size(32.dp).clip(CircleShape).background(x.sello), contentAlignment = Alignment.Center) {
-                    Text(
-                        nombre.trim().firstOrNull()?.uppercase() ?: "?",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = Color.White,
-                    )
+            var menuCuenta by remember { mutableStateOf(false) }
+            Box {
+                Row(
+                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+                        .anilloFoco(MaterialTheme.shapes.small, x.lateralActivoTexto)
+                        .clickable(role = Role.Button, onClickLabel = "Menú de la cuenta") { menuCuenta = true }
+                        .padding(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(Modifier.size(32.dp).clip(CircleShape).background(x.sello), contentAlignment = Alignment.Center) {
+                        Text(
+                            nombre.trim().firstOrNull()?.uppercase() ?: "?",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color.White,
+                        )
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(nombre.ifBlank { "Mi cuenta" }, style = MaterialTheme.typography.labelLarge, color = x.lateralActivoTexto, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Mi cuenta", style = MaterialTheme.typography.bodySmall, color = x.lateralGrupo, maxLines = 1)
+                    }
+                    Icon(Iconos.Mas, contentDescription = null, tint = x.lateralTexto, modifier = Modifier.size(18.dp))
                 }
-                Column(Modifier.weight(1f)) {
-                    Text(nombre.ifBlank { "Mi cuenta" }, style = MaterialTheme.typography.labelLarge, color = x.lateralActivoTexto, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("Mi cuenta", style = MaterialTheme.typography.bodySmall, color = x.lateralGrupo, maxLines = 1)
-                }
-                if (!demo) {
-                    Text(
-                        "Salir",
-                        Modifier.clip(MaterialTheme.shapes.extraSmall).clickable(role = Role.Button, onClick = alSalir).padding(horizontal = 8.dp, vertical = 6.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = x.lateralTexto,
-                    )
+                DropdownMenu(menuCuenta, { menuCuenta = false }) {
+                    DropdownMenuItem(text = { Text("Mi cuenta") }, onClick = { menuCuenta = false; alIr(DESTINO_CUENTA.ruta) })
+                    DropdownMenuItem(text = { Text("Accesibilidad") }, trailingIcon = { Text("Ctrl ,", style = ExpeditaTema.mono.copy(fontSize = 12.sp), color = x.grafito) }, onClick = { menuCuenta = false; alAccesibilidad() })
+                    DropdownMenuItem(text = { Text("Atajos de teclado") }, trailingIcon = { Text("?", style = ExpeditaTema.mono.copy(fontSize = 12.sp), color = x.grafito) }, onClick = { menuCuenta = false; alAtajos() })
+                    if (!demo) DropdownMenuItem(text = { Text("Salir", color = x.lacre) }, onClick = { menuCuenta = false; alSalir() })
                 }
             }
+        }
+    }
+}
+
+/** Grupo de la barra lateral con encabezado que pliega/despliega (200 ms); recuerda su estado y se abre si contiene la pantalla actual. */
+@Composable
+private fun GrupoPlegable(grupo: String, items: List<Destino>, actual: Ubicacion, alIr: (Any) -> Unit) {
+    val x = ExpeditaTema.colores
+    val abiertoGuardado = rememberPrefBooleana("expedita.nav.$grupo", false)
+    val contieneActual = items.any { actual.esDe(it.ruta) }
+    val abierto = abiertoGuardado.value || contieneActual
+    val giro by androidx.compose.animation.core.animateFloatAsState(if (abierto) 180f else 0f, pe.expedita.ui.tema.tweenCorto(), label = "giro")
+    Row(
+        Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 36.dp).clip(MaterialTheme.shapes.small)
+            .anilloFoco(MaterialTheme.shapes.small, x.lateralActivoTexto)
+            .clickable(role = Role.Button, onClickLabel = if (abierto) "Plegar $grupo" else "Desplegar $grupo") { abiertoGuardado.value = !abierto }
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            grupo.uppercase(),
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
+            color = x.lateralGrupo,
+        )
+        Icon(Iconos.Abajo, contentDescription = null, tint = x.lateralGrupo, modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = giro })
+    }
+    AnimatedVisibility(abierto, enter = entradaPliegue(), exit = salidaPliegue()) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            for (d in items) ItemLateral(d.texto, d.icono, actual.esDe(d.ruta), { alIr(d.ruta) })
         }
     }
 }
@@ -491,9 +599,11 @@ private fun ItemLateral(
 ) {
     val x = ExpeditaTema.colores
     val color = if (activo) x.lateralActivoTexto else x.lateralTexto
+    val alto = if (pe.expedita.ui.tema.LocalPreferenciasAccesibilidad.current.objetivosGrandes) 48.dp else 40.dp
     Row(
-        Modifier.fillMaxWidth().height(40.dp).clip(MaterialTheme.shapes.small)
+        Modifier.fillMaxWidth().height(alto).clip(MaterialTheme.shapes.small)
             .background(if (activo) x.lateralActivoFondo else Color.Transparent)
+            .anilloFoco(MaterialTheme.shapes.small, x.lateralActivoTexto)
             .clickable(role = Role.Tab, onClick = alPulsar)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -502,16 +612,16 @@ private fun ItemLateral(
         if (icono) Icon(iconoVector, contentDescription = null, tint = color, modifier = Modifier.size(20.dp)) else Spacer(Modifier.size(20.dp))
         Text(texto, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (cuenta > 0) {
-            Text(if (cuenta > 99) "99+" else cuenta.toString(), style = ExpeditaTema.mono.copy(fontSize = 13.sp), color = color)
+            pe.expedita.ui.tema.NumeroAnimado(cuenta) { n -> Text(if (n > 99) "99+" else n.toString(), style = ExpeditaTema.mono.copy(fontSize = 13.sp), color = color) }
         } else if (nota != null) {
             Text(nota, style = ExpeditaTema.mono.copy(fontSize = 12.sp), color = x.lateralGrupo)
         }
     }
 }
 
-/** Barra inferior de celular: fondo Hoja, borde superior Línea, destinos con ícono de 22 dp y etiqueta; insignia en Lacre. */
+/** Barra inferior de celular: fondo Hoja, borde superior Línea, los 4 destinos principales con ícono de 22 dp y etiqueta; insignia en Lacre. */
 @Composable
-private fun BarraInferior(destinos: List<Destino>, actual: NavDestination?, pendientes: Int, alIr: (Any) -> Unit) {
+private fun BarraInferior(destinos: List<Destino>, actual: Ubicacion, pendientes: Int, alIr: (Any) -> Unit) {
     val x = ExpeditaTema.colores
     Column(Modifier.background(x.hoja).navigationBarsPadding()) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(x.linea))
@@ -520,14 +630,14 @@ private fun BarraInferior(destinos: List<Destino>, actual: NavDestination?, pend
                 val activo = actual.esDe(d.ruta)
                 val color = if (activo) x.tinta else x.grafito
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Tab, onClick = { alIr(d.ruta) }),
+                    Modifier.weight(1f).fillMaxHeight().anilloFoco(MaterialTheme.shapes.small).clickable(role = Role.Tab, onClick = { alIr(d.ruta) }),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
                     BadgedBox(
                         badge = {
                             if (d.insignia && pendientes > 0) {
-                                Badge(containerColor = x.lacre, contentColor = Color.White) { Text(if (pendientes > 99) "99+" else pendientes.toString()) }
+                                Badge(containerColor = x.lacre, contentColor = Color.White) { pe.expedita.ui.tema.NumeroAnimado(pendientes) { n -> Text(if (n > 99) "99+" else n.toString()) } }
                             }
                         },
                     ) { Icon(d.icono, contentDescription = null, tint = color, modifier = Modifier.size(22.dp)) }
@@ -544,11 +654,11 @@ private fun BarraInferior(destinos: List<Destino>, actual: NavDestination?, pend
     }
 }
 
-/** Riel lateral de tableta (600–839 dp): 80 dp, fondo Tinta, ícono con etiqueta corta e insignia Lacre. */
+/** Riel lateral de tableta (600–839 dp): 80 dp, fondo Tinta, los 4 principales y «Más» con los mismos grupos que la barra lateral. */
 @Composable
 private fun RielLateral(
     destinos: List<Destino>,
-    actual: NavDestination?,
+    actual: Ubicacion,
     pendientes: Int,
     alIr: (Any) -> Unit,
     alBuscar: () -> Unit,
@@ -559,8 +669,6 @@ private fun RielLateral(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         pe.expedita.ui.tema.SimboloExpedita(Modifier.padding(bottom = 16.dp).size(width = 32.dp, height = 28.dp), color = x.lateralActivoTexto)
-        // Solo los destinos principales (los mismos de la barra inferior); el resto va en «Más»,
-        // así el riel nunca se corta en tabletas o ventanas bajas.
         val principales = destinos.filter { it.pestana }
         val otros = destinos.filterNot { it.pestana }
         var mas by remember { mutableStateOf(false) }
@@ -573,13 +681,11 @@ private fun RielLateral(
                 Box {
                     ItemRiel("Más", Iconos.Mas, otros.any { actual.esDe(it.ruta) }, { mas = true }, 0)
                     DropdownMenu(mas, { mas = false }) {
-                        for (d in otros) {
-                            DropdownMenuItem(
-                                text = { Text(d.texto) },
-                                leadingIcon = { Icon(d.icono, contentDescription = null, modifier = Modifier.size(20.dp)) },
-                                onClick = { mas = false; alIr(d.ruta) },
-                            )
-                        }
+                        EntradasGrupos(otros) { mas = false; alIr(it.ruta) }
+                        HorizontalDivider(Modifier.padding(vertical = 4.dp), color = x.linea)
+                        DropdownMenuItem(text = { Text(DESTINO_AYUDA.texto) }, onClick = { mas = false; alIr(DESTINO_AYUDA.ruta) })
+                        DropdownMenuItem(text = { Text(DESTINO_CUENTA.texto) }, onClick = { mas = false; alIr(DESTINO_CUENTA.ruta) })
+                        DropdownMenuItem(text = { Text("Accesibilidad") }, onClick = { mas = false; alIr(RutaAjustes("accesibilidad")) })
                     }
                 }
             }
@@ -594,6 +700,7 @@ private fun ItemRiel(texto: String, icono: ImageVector, activo: Boolean, alPulsa
     Column(
         Modifier.width(64.dp).heightIn(min = 56.dp).clip(MaterialTheme.shapes.small)
             .background(if (activo) x.lateralActivoFondo else Color.Transparent)
+            .anilloFoco(MaterialTheme.shapes.small, x.lateralActivoTexto)
             .clickable(role = Role.Tab, onClick = alPulsar)
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -601,7 +708,7 @@ private fun ItemRiel(texto: String, icono: ImageVector, activo: Boolean, alPulsa
     ) {
         BadgedBox(
             badge = {
-                if (cuenta > 0) Badge(containerColor = x.lacre, contentColor = Color.White) { Text(if (cuenta > 99) "99+" else cuenta.toString()) }
+                if (cuenta > 0) Badge(containerColor = x.lacre, contentColor = Color.White) { pe.expedita.ui.tema.NumeroAnimado(cuenta) { n -> Text(if (n > 99) "99+" else n.toString()) } }
             },
         ) { Icon(icono, contentDescription = null, tint = color, modifier = Modifier.size(22.dp)) }
         Text(

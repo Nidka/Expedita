@@ -1,5 +1,7 @@
 package pe.expedita.ui.acceso
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import pe.expedita.ui.tema.fondoBandaTinta
 import pe.expedita.ui.componentes.BotonContorno
 import pe.expedita.ui.componentes.BotonPrimario
 import pe.expedita.ui.componentes.BotonTexto
@@ -48,8 +50,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import pe.expedita.application.Contenedor
-import pe.expedita.ui.componentes.Michi
-import pe.expedita.ui.componentes.Pose
 import pe.expedita.ui.tema.Iconos
 
 private enum class Paso { CORREO, METODO, CLAVE, CREAR, ENVIADO }
@@ -65,7 +65,31 @@ private fun mensaje(e: Exception): String {
 
 @Composable
 private fun Marco(contenido: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().background(ExpeditaTema.colores.papel)) {
+    val ancho = pe.expedita.ui.LocalClaseAncho.current
+    val amplio = ancho == pe.expedita.ui.ClaseAncho.AMPLIO || ancho == pe.expedita.ui.ClaseAncho.MUY_AMPLIO
+    androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().background(ExpeditaTema.colores.papel)) {
+    if (amplio) {
+        // Panel de tinta con ondas: la marca respira a la izquierda y el formulario queda tranquilo a la derecha.
+        pe.expedita.ui.componentes.BandaOndas(
+            ExpeditaTema.colores.fondoBandaTinta,
+            Modifier.weight(0.9f).fillMaxHeight(),
+        ) {
+            pe.expedita.ui.tema.SuperficieTinta {
+                Column(Modifier.fillMaxSize().padding(48.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                    pe.expedita.ui.tema.LogotipoExpedita(tamaño = 28.dp)
+                    Column(Modifier.widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Cada plazo, a tiempo.", style = MaterialTheme.typography.displaySmall.copy(fontFamily = ExpeditaTema.serif))
+                        Text(
+                            "Tus expedientes, audiencias y notificaciones del SINOE en un solo lugar, ordenados por lo que vence primero.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = ExpeditaTema.colores.grafito,
+                        )
+                    }
+                }
+            }
+        }
+    }
+    Column(Modifier.weight(1f).fillMaxHeight()) {
         Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
             Column(Modifier.widthIn(max = 360.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 48.dp)) { contenido() }
         }
@@ -76,6 +100,7 @@ private fun Marco(contenido: @Composable androidx.compose.foundation.layout.Colu
             color = ExpeditaTema.colores.grafito,
             textAlign = TextAlign.Center,
         )
+    }
     }
 }
 

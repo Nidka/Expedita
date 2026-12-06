@@ -67,8 +67,10 @@ import pe.expedita.ui.componentes.Codigo
 import pe.expedita.ui.componentes.EncabezadoPagina
 import pe.expedita.ui.componentes.EstadoVacio
 import pe.expedita.ui.componentes.Mono
+import androidx.compose.animation.animateContentSize
+import pe.expedita.ui.expedientes.MasOpciones
+import pe.expedita.ui.tema.tweenCorto
 import pe.expedita.ui.componentes.Pagina
-import pe.expedita.ui.componentes.Pose
 import pe.expedita.ui.componentes.Selector
 import pe.expedita.ui.componentes.Tarjeta
 import pe.expedita.ui.fecha
@@ -187,9 +189,11 @@ fun PantallaRonda(alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (
                     // ---------- Inicio ----------
                     Tarjeta(Modifier.widthIn(max = 680.dp)) {
                         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Selector("Revisar los que no se ven hace", cadaDias, CADA_DIAS.map { it.first }, { n -> CADA_DIAS.first { it.first == n }.second }, Modifier.widthIn(min = 240.dp, max = 320.dp)) { cadaDias = it }
-                                Selector("Carpeta", carpeta, listOf("") + carpetas, { it.ifEmpty { "Todas" } }, Modifier.widthIn(min = 240.dp, max = 320.dp)) { carpeta = it }
+                            MasOpciones(texto = "Más opciones · ${CADA_DIAS.first { it.first == cadaDias }.second}") {
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Selector("Revisar los que no se ven hace", cadaDias, CADA_DIAS.map { it.first }, { n -> CADA_DIAS.first { it.first == n }.second }, Modifier.widthIn(min = 240.dp, max = 320.dp)) { cadaDias = it }
+                                    Selector("Carpeta", carpeta, listOf("") + carpetas, { it.ifEmpty { "Todas" } }, Modifier.widthIn(min = 240.dp, max = 320.dp)) { carpeta = it }
+                                }
                             }
                             if (candidatos.isEmpty()) {
                                 Text("Todos los expedientes de esta selección se revisaron en ese periodo.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -215,8 +219,7 @@ fun PantallaRonda(alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (
                     fun n(r: Resultado) = resultados.count { it == r }
                     EstadoVacio(
                         "Ronda terminada",
-                        Pose.FELIZ,
-                        texto = "${n(Resultado.SIN_NOVEDAD)} sin novedad · ${n(Resultado.NOVEDAD)} con novedad · ${plural(n(Resultado.SALTADO), "saltado", "saltados")}.",
+                        detalle = "${n(Resultado.SIN_NOVEDAD)} sin novedad · ${n(Resultado.NOVEDAD)} con novedad · ${plural(n(Resultado.SALTADO), "saltado", "saltados")}.",
                         accion = {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 BotonPrimario("Volver a Hoy", { alIr(pe.expedita.ui.RutaHoy) })
@@ -252,7 +255,7 @@ fun PantallaRonda(alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (
                             LinearProgressIndicator(progress = { indice.toFloat() / lista.size }, Modifier.fillMaxWidth())
                         }
                         Tarjeta {
-                            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Column(Modifier.animateContentSize(tweenCorto()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         if (!exp.codigo.isNullOrEmpty()) Codigo(exp.codigo!!)

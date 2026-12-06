@@ -57,9 +57,7 @@ import pe.expedita.infrastructure.almacenLocalPlataforma
 import pe.expedita.ui.LocalAvisar
 import pe.expedita.ui.LocalEstudio
 import pe.expedita.ui.componentes.CampoFecha
-import pe.expedita.ui.componentes.DialogoForm
-import pe.expedita.ui.componentes.Michi
-import pe.expedita.ui.componentes.Pose
+import pe.expedita.ui.componentes.PanelFormulario
 import pe.expedita.ui.etiquetaExp
 import pe.expedita.ui.fecha
 import pe.expedita.ui.plural
@@ -196,19 +194,20 @@ fun ImportarWhatsApp(alCerrar: () -> Unit) {
     val marcadas = propuestas?.count { it.marcada && it.expediente != null } ?: 0
     val ps = propuestas
 
-    DialogoForm(
-        "Registrar acciones desde WhatsApp",
-        alCerrar,
-        "En el grupo del estudio: menú ⋮ → Más → Exportar chat → Sin archivos. Pega aquí el texto o sube el archivo .txt. Claude propone una acción por mensaje y tú eliges cuáles registrar.",
-        pie = {
-            BotonTexto(if (ps != null) "Volver" else "Cancelar", if (ps != null) ({ propuestas = null }) else alCerrar)
-            if (ps != null) {
-                BotonPrimario(if (trabajando) "Registrando…" else "Registrar ${plural(marcadas, "acción", "acciones")}", ::registrar, habilitado = !trabajando && marcadas > 0)
-            } else {
-                BotonPrimario(if (trabajando) "Claude está leyendo…" else "Proponer acciones", ::interpretar, habilitado = !trabajando && candidatos.isNotEmpty())
-            }
-        },
+    PanelFormulario(
+        abierto = true,
+        titulo = "Registrar acciones desde WhatsApp",
+        alCerrar = { if (!trabajando) alCerrar() },
+        guardarTexto = if (ps != null) (if (trabajando) "Registrando…" else "Registrar ${plural(marcadas, "acción", "acciones")}") else (if (trabajando) "Claude está leyendo…" else "Proponer acciones"),
+        guardarHabilitado = if (ps != null) !trabajando && marcadas > 0 else !trabajando && candidatos.isNotEmpty(),
+        alGuardar = if (ps != null) ::registrar else ::interpretar,
     ) {
+        if (ps != null) BotonTexto("Volver a los mensajes", { propuestas = null }, icono = pe.expedita.ui.tema.Iconos.Izquierda)
+        else Text(
+            "En el grupo del estudio: menú ⋮ → Más → Exportar chat → Sin archivos. Pega aquí el texto o sube el archivo .txt. Claude propone una acción por mensaje y tú eliges cuáles registrar.",
+            style = MaterialTheme.typography.bodySmall,
+            color = ExpeditaTema.colores.sello,
+        )
         if (ps == null) {
             CampoTextoLargo(texto, { texto = it; autores = null }, "Chat exportado", placeholder = "05/11/2026, 14:33 - María: Exp LA-04 presenté pedido de sentencia, cargo 4521-2026", minLineas = 5, maxLineas = 10)
             BotonContorno(
@@ -243,7 +242,7 @@ fun ImportarWhatsApp(alCerrar: () -> Unit) {
             }
         } else if (ps.isEmpty()) {
             Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Michi(Pose.PENSANDO, Modifier.size(80.dp))
+                androidx.compose.material3.Icon(pe.expedita.ui.tema.Iconos.Buscar, contentDescription = null, Modifier.size(32.dp), tint = ExpeditaTema.colores.grafito)
                 Text("Claude no encontró acciones de impulso en esos mensajes.", style = MaterialTheme.typography.bodyMedium, color = ExpeditaTema.colores.grafito)
             }
         } else {

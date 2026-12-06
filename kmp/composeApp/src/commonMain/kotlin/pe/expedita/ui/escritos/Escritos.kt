@@ -66,11 +66,31 @@ import pe.expedita.ui.LocalEstudio
 import pe.expedita.ui.componentes.EncabezadoPagina
 import pe.expedita.ui.componentes.EstadoVacio
 import pe.expedita.ui.componentes.Pagina
-import pe.expedita.ui.componentes.Pose
 import pe.expedita.ui.componentes.Selector
 import pe.expedita.ui.fase2b.CampoTexto
 import pe.expedita.ui.fase2b.Confirmar
-import pe.expedita.ui.fase2b.Dialogo
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.items
+import pe.expedita.ui.ClaseAncho
+import pe.expedita.ui.LocalClaseAncho
+import pe.expedita.ui.componentes.AccionMenu
+import pe.expedita.ui.componentes.AccionPrincipal
+import pe.expedita.ui.componentes.ChipFiltro
+import pe.expedita.ui.componentes.EstadoContenido
+import pe.expedita.ui.componentes.EstadoPlazo
+import pe.expedita.ui.componentes.Fila
+import pe.expedita.ui.componentes.PanelFormulario
+import pe.expedita.ui.componentes.PlantillaLista
+import pe.expedita.ui.componentes.TipoPlazo
+import pe.expedita.ui.expedientes.HerramientasLista
+import pe.expedita.ui.tema.ExpeditaTema
+import pe.expedita.ui.tema.Iconos
+import pe.expedita.ui.tema.IconosEstudio
+import pe.expedita.ui.tema.tweenCorto
 import pe.expedita.ui.fase2b.Pestanas
 import pe.expedita.ui.fase2b.SelectorExpedienteCampo
 import pe.expedita.ui.fase2b.rememberCopiar
@@ -173,146 +193,163 @@ fun PantallaEscritos(
         avisar(if (faltan.isNotEmpty()) "Descargado con datos por completar: ${faltan.joinToString(", ")}" else "Escrito descargado")
     }
 
-    val propios = modelos.filter { it.categoria == pestana }
-    val amplio = LocalAnchoAmplio.current
+    val muyAmplio = LocalClaseAncho.current == ClaseAncho.MUY_AMPLIO
+    var busqueda by remember { mutableStateOf("") }
+    var vista by remember { mutableStateOf<ItemBiblioteca?>(null) }
+    var porSalir by remember { mutableStateOf(false) }
+    val enEditor = elegido != null || texto.isNotEmpty()
 
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-        Pagina {
-            Column(Modifier.padding(bottom = 32.dp)) {
-                EncabezadoPagina(
-                    titulo = "Escritos",
-                    descripcion = "Elige un modelo, revisa el texto y descárgalo en Word con el membrete del estudio.",
-                    acciones = { BotonContorno("Membrete", { membreteAbierto = true }) },
-                    ayuda = "escritos",
-                )
+    fun salirDelEditor() {
+        elegido = null
+        poner("")
+        editado = false
+    }
 
-                val biblioteca: @Composable (Modifier) -> Unit = { mod ->
-                    Column(mod, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Pestanas(
-                            listOf(CategoriaModelo.ESCRITO, CategoriaModelo.JURISPRUDENCIA),
-                            pestana,
-                            { if (it == CategoriaModelo.ESCRITO) "Modelos" else "Jurisprudencia" },
-                            { pestana = it },
-                        )
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            if (pestana == CategoriaModelo.ESCRITO) {
-                                for (m in MODELOS_BASE) {
-                                    ItemBiblioteca(m.titulo, "Incluido", elegido?.id == m.id, { usar(Elegido(m.id, m.titulo, m.contenido)) })
-                                }
-                            }
-                            for (m in propios) {
-                                ItemBiblioteca(
-                                    titulo = m.titulo,
-                                    detalle = if (m.categoria == CategoriaModelo.JURISPRUDENCIA) "Insertar en el texto" else "Del estudio",
-                                    activo = elegido?.id == m.id,
-                                    alUsar = { if (m.categoria == CategoriaModelo.JURISPRUDENCIA) insertar(m.contenido) else usar(Elegido(m.id, m.titulo, m.contenido)) },
-                                    alEditar = { editor = m },
-                                    alEliminar = if (puedeEliminar(d.sesion.miembro, m.creadoPor)) ({ porEliminar = m }) else null,
-                                )
-                            }
-                            if (pestana == CategoriaModelo.JURISPRUDENCIA && propios.isEmpty()) {
-                                Text(
-                                    "Guarda aquí casaciones, plenos y criterios que usen seguido. Al elegir una, se inserta donde está el cursor.",
-                                    Modifier.clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(12.dp),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+    val q = busqueda.trim().lowercase()
+    val biblioteca = remember(modelos, pestana, q) {
+        val base = if (pestana == CategoriaModelo.ESCRITO) MODELOS_BASE.map { ItemBiblioteca(it.id, it.titulo, it.contenido, "Incluido", null) } else emptyList()
+        val propios = modelos.filter { it.categoria == pestana }.map {
+            ItemBiblioteca(it.id, it.titulo, it.contenido, if (it.categoria == CategoriaModelo.JURISPRUDENCIA) "Insertar en el texto" else "Del estudio", it)
+        }
+        (base + propios).filter { q.isEmpty() || (it.titulo + " " + it.contenido).lowercase().contains(q) }
+    }
+    val nuevoModelo = { editorNuevo = ModeloEscrito(titulo = "", categoria = pestana, contenido = "") }
+    fun elegirItem(it: ItemBiblioteca) {
+        val m = it.modelo
+        if (m != null && m.categoria == CategoriaModelo.JURISPRUDENCIA) insertar(m.contenido) else usar(Elegido(it.id, it.titulo, it.contenido))
+    }
+
+    AnimatedContent(enEditor, transitionSpec = { fadeIn(tweenCorto()) togetherWith fadeOut(tweenCorto()) }, label = "escritos") { editando ->
+        if (!editando) {
+            PlantillaLista(
+                titulo = "Escritos",
+                cantidad = biblioteca.size,
+                accionPrincipal = AccionPrincipal(if (pestana == CategoriaModelo.ESCRITO) "Nuevo modelo" else "Nueva jurisprudencia", nuevoModelo, Iconos.Registrar),
+                herramientas = {
+                    HerramientasLista(
+                        busqueda = busqueda,
+                        alBuscar = { busqueda = it },
+                        placeholder = "Título o contenido del modelo",
+                        contador = "Elige un modelo, revisa el texto y descárgalo en Word con el membrete del estudio.",
+                        filtros = {
+                            ChipFiltro("Modelos", pestana == CategoriaModelo.ESCRITO, { pestana = CategoriaModelo.ESCRITO; vista = null })
+                            ChipFiltro("Jurisprudencia", pestana == CategoriaModelo.JURISPRUDENCIA, { pestana = CategoriaModelo.JURISPRUDENCIA; vista = null })
+                            BotonTexto("Membrete", { membreteAbierto = true })
+                            BotonTexto("Empezar en blanco", { elegido = Elegido("vacio", "Escrito", ""); poner(" ") })
+                        },
+                    )
+                },
+                estado = when {
+                    biblioteca.isEmpty() && q.isNotEmpty() -> EstadoContenido.Vacio("Nada coincide con tu búsqueda", icono = Iconos.Buscar)
+                    biblioteca.isEmpty() -> EstadoContenido.Vacio(
+                        "Aún no hay jurisprudencia guardada",
+                        detalle = "Guarda aquí casaciones, plenos y criterios que usen seguido. Al elegir una, se inserta donde está el cursor.",
+                        accion = AccionPrincipal("Nueva jurisprudencia", nuevoModelo),
+                        icono = IconosEstudio.Escritos,
+                    )
+                    else -> EstadoContenido.Listo
+                },
+                contenido = {
+                    items(biblioteca, key = { it.id }) { it ->
+                        Column(Modifier.animateItem()) {
+                            Fila(
+                                titulo = it.titulo,
+                                subtitulo = it.detalle,
+                                rapidas = {
+                                    if (it.modelo != null) {
+                                        BotonTexto("Editar", { editor = it.modelo })
+                                        if (puedeEliminar(d.sesion.miembro, it.modelo.creadoPor)) BotonDestructivo("Eliminar", { porEliminar = it.modelo })
+                                    }
+                                },
+                                alPulsar = { if (muyAmplio) vista = it else elegirItem(it) },
+                            )
                         }
-                        BotonContorno(if (pestana == CategoriaModelo.ESCRITO) "Nuevo modelo" else "Nueva jurisprudencia", { editorNuevo = ModeloEscrito(titulo = "", categoria = pestana, contenido = "") }, Modifier.fillMaxWidth())
                     }
-                }
-
-                val editorEscrito: @Composable (Modifier) -> Unit = { mod ->
-                    Column(mod, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                },
+                detalle = {
+                    val v = vista
+                    if (v == null) {
+                        EstadoVacio("Elige un modelo", icono = IconosEstudio.Escritos, detalle = "Verás su texto aquí antes de usarlo.")
+                    } else {
+                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Text(v.titulo, style = MaterialTheme.typography.headlineSmall)
+                            BotonPrimario(if (v.modelo?.categoria == CategoriaModelo.JURISPRUDENCIA) "Insertar en el texto" else "Usar este modelo", { elegirItem(v) })
+                            Text(v.contenido, style = MaterialTheme.typography.bodyMedium.copy(fontFamily = ExpeditaTema.serif), color = ExpeditaTema.colores.textoCuerpo)
+                        }
+                    }
+                },
+            )
+        } else {
+            val m = elegido
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                Pagina {
+                    Column(Modifier.padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Column {
+                            BotonTexto("Escritos", { if (editado && texto.isNotBlank()) porSalir = true else salirDelEditor() }, Modifier.padding(top = 8.dp), icono = Iconos.Izquierda)
+                            EncabezadoPagina(
+                                titulo = m?.titulo ?: "Escrito",
+                                descripcion = "Revisa el texto y descárgalo en Word con el membrete del estudio.",
+                                acciones = { BotonPrimario("Descargar Word", ::descargarWord) },
+                                accionesSecundarias = listOf(
+                                    AccionMenu("Copiar texto", {
+                                        copiar(texto.replace(Regex("(?m)^(>>|\\^\\^) "), "").replace("**", ""))
+                                        avisar("Texto copiado")
+                                    }),
+                                    AccionMenu("Guardar como modelo", {
+                                        editorNuevo = ModeloEscrito(
+                                            titulo = if (!m?.titulo.isNullOrEmpty()) "${m!!.titulo} (copia)" else "",
+                                            categoria = CategoriaModelo.ESCRITO,
+                                            contenido = m?.contenido?.ifEmpty { null } ?: texto,
+                                        )
+                                    }),
+                                    AccionMenu("Membrete", { membreteAbierto = true }),
+                                ),
+                                ayuda = "escritos",
+                            )
+                        }
                         SelectorExpedienteCampo(d, expId, { cambiarExpediente(it?.id) }, etiqueta = "Expediente (opcional)")
+                        Text("Completa número, juzgado, partes y especialista.", style = MaterialTheme.typography.bodySmall, color = ExpeditaTema.colores.sello)
+                        if (m != null && editado && m.id != "vacio") BotonTexto("Volver al modelo", { aplicar(m) })
+                        pe.expedita.ui.componentes.EtiquetaCampo("Texto del escrito", Modifier.fillMaxWidth()) {
+                            val interaccion = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                            val enfocado by interaccion.collectIsFocusedAsState()
+                            pe.expedita.ui.componentes.CajaCampo(enfocado = enfocado) {
+                                androidx.compose.foundation.text.BasicTextField(
+                                    value = campo,
+                                    onValueChange = { campo = it; if (it.text != texto) editado = true },
+                                    modifier = Modifier.weight(1f).padding(vertical = 10.dp),
+                                    minLines = 18,
+                                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = ExpeditaTema.serif, color = MaterialTheme.colorScheme.onSurface),
+                                    cursorBrush = androidx.compose.ui.graphics.SolidColor(ExpeditaTema.colores.sello),
+                                    interactionSource = interaccion,
+                                )
+                            }
+                        }
                         Text(
-                            "Completa número, juzgado, partes y especialista.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ">> derecha · ^^ centro · **negrita**",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = ExpeditaTema.mono.fontFamily),
+                            color = ExpeditaTema.colores.grafito,
                         )
-                        val m = elegido
-                        if (m != null && editado) {
-                            BotonTexto("Volver al modelo", { aplicar(m) })
-                        }
-                        if (texto.isEmpty() && m == null) {
-                            EstadoVacio(
-                                titulo = "Elige un modelo de la biblioteca",
-                                pose = Pose.LIBROS,
-                                texto = "O escribe desde cero: el texto se descarga en Word con el membrete, Arial 12 e interlineado 1.5.",
-                            ) {
-                                BotonContorno("Empezar en blanco", { elegido = Elegido("vacio", "Escrito", ""); poner(" ") })
-                            }
-                        } else {
-                            Card(
-                                Modifier.fillMaxWidth(),
-                                shape = MaterialTheme.shapes.medium,
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            ) {
-                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(m?.titulo ?: "Escrito", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium), maxLines = 1)
-                                    Text(
-                                        ">> derecha · ^^ centro · **negrita**",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = pe.expedita.ui.tema.ExpeditaTema.mono.fontFamily),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    pe.expedita.ui.componentes.EtiquetaCampo("Texto del escrito", Modifier.fillMaxWidth()) {
-                                        val interaccion = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                                        val enfocado by interaccion.collectIsFocusedAsState()
-                                        pe.expedita.ui.componentes.CajaCampo(enfocado = enfocado) {
-                                            androidx.compose.foundation.text.BasicTextField(
-                                                value = campo,
-                                                onValueChange = { campo = it; if (it.text != texto) editado = true },
-                                                modifier = Modifier.weight(1f).padding(vertical = 10.dp),
-                                                minLines = 18,
-                                                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = pe.expedita.ui.tema.ExpeditaTema.serif, color = MaterialTheme.colorScheme.onSurface),
-                                                cursorBrush = androidx.compose.ui.graphics.SolidColor(pe.expedita.ui.tema.ExpeditaTema.colores.sello),
-                                                interactionSource = interaccion,
-                                            )
-                                        }
-                                    }
+                        if (faltan.isNotEmpty()) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                                Text("Por completar:", style = MaterialTheme.typography.bodySmall, color = ExpeditaTema.colores.grafito)
+                                for (f in faltan) {
+                                    EstadoPlazo(TipoPlazo.HOY, f)
                                 }
                             }
-                            if (faltan.isNotEmpty()) {
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                                    Text("Por completar:", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    for (f in faltan) {
-                                        pe.expedita.ui.componentes.EstadoPlazo(pe.expedita.ui.componentes.TipoPlazo.HOY, f)
-                                    }
-                                }
-                            }
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                BotonPrimario("Descargar Word", ::descargarWord)
-                                BotonContorno("Copiar texto", {
-                                    copiar(texto.replace(Regex("(?m)^(>>|\\^\\^) "), "").replace("**", ""))
-                                    avisar("Texto copiado")
-                                })
-                                BotonTexto("Guardar como modelo", {
-                                    editorNuevo = ModeloEscrito(
-                                        titulo = if (!m?.titulo.isNullOrEmpty()) "${m!!.titulo} (copia)" else "",
-                                        categoria = CategoriaModelo.ESCRITO,
-                                        contenido = m?.contenido?.ifEmpty { null } ?: texto,
-                                    )
-                                })
-                            }
                         }
-                    }
-                }
-
-                if (amplio) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-                        biblioteca(Modifier.widthIn(max = 288.dp).weight(0.32f))
-                        editorEscrito(Modifier.weight(1f))
-                    }
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                        biblioteca(Modifier.fillMaxWidth())
-                        editorEscrito(Modifier.fillMaxWidth())
                     }
                 }
             }
         }
+    }
+
+    if (porSalir) {
+        Confirmar(
+            "Se descartará el texto que estás editando. ¿Continuar?",
+            alConfirmar = { porSalir = false; salirDelEditor() },
+            alCancelar = { porSalir = false },
+        )
     }
 
     porReemplazar?.let { m ->
@@ -350,28 +387,8 @@ fun PantallaEscritos(
     if (membreteAbierto) EditorMembrete(puedeEditar = esAdmin, alCerrar = { membreteAbierto = false })
 }
 
-@Composable
-private fun ItemBiblioteca(
-    titulo: String,
-    detalle: String,
-    activo: Boolean,
-    alUsar: () -> Unit,
-    alEditar: (() -> Unit)? = null,
-    alEliminar: (() -> Unit)? = null,
-) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-            .background(if (activo) pe.expedita.ui.tema.ExpeditaTema.colores.sello.copy(alpha = 0.10f) else androidx.compose.ui.graphics.Color.Transparent),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f).clickable(onClick = alUsar).padding(horizontal = 12.dp, vertical = 10.dp)) {
-            Text(titulo, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), maxLines = 2)
-            Text(detalle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (alEditar != null) BotonTexto("Editar", alEditar)
-        if (alEliminar != null) BotonDestructivo("Eliminar", alEliminar)
-    }
-}
+/** Una fila de la biblioteca: un modelo incluido (sin [modelo]) o uno del estudio. */
+private class ItemBiblioteca(val id: String, val titulo: String, val contenido: String, val detalle: String, val modelo: ModeloEscrito?)
 
 @Composable
 private fun EditorModelo(inicial: ModeloEscrito, alCerrar: () -> Unit, alGuardado: suspend () -> Unit) {
@@ -412,15 +429,15 @@ private fun EditorModelo(inicial: ModeloEscrito, alCerrar: () -> Unit, alGuardad
         }
     }
 
-    Dialogo(
+    PanelFormulario(
+        abierto = true,
         titulo = if (inicial.id.isNotEmpty()) "Editar" else "Agregar a la biblioteca",
-        descripcion = "Lo verá todo el estudio.",
-        alCerrar = alCerrar,
-        botones = {
-            BotonTexto("Cancelar", alCerrar)
-            BotonPrimario(if (ocupado) "Guardando…" else "Guardar", ::guardar, habilitado = !ocupado)
-        },
+        alCerrar = { if (!ocupado) alCerrar() },
+        guardarTexto = if (ocupado) "Guardando…" else "Guardar",
+        guardarHabilitado = !ocupado && titulo.isNotBlank(),
+        alGuardar = ::guardar,
     ) {
+        Text("Lo verá todo el estudio.", style = MaterialTheme.typography.bodySmall, color = ExpeditaTema.colores.sello)
         CampoTexto(titulo, { titulo = it }, "Título", marcador = "Ej.: Pedido de embargo")
         Selector(
             "Tipo",
@@ -474,15 +491,15 @@ private fun EditorMembrete(puedeEditar: Boolean, alCerrar: () -> Unit) {
         }
     }
 
-    Dialogo(
+    PanelFormulario(
+        abierto = true,
         titulo = "Membrete del estudio",
-        descripcion = "Aparece arriba de cada página de los escritos en Word.",
-        alCerrar = alCerrar,
-        botones = {
-            BotonTexto("Cerrar", alCerrar)
-            if (puedeEditar) BotonPrimario(if (ocupado) "Guardando…" else "Guardar", ::guardar, habilitado = !ocupado)
-        },
+        alCerrar = { if (!ocupado) alCerrar() },
+        guardarTexto = if (ocupado) "Guardando…" else "Guardar",
+        guardarHabilitado = puedeEditar && !ocupado,
+        alGuardar = ::guardar,
     ) {
+        Text("Aparece arriba de cada página de los escritos en Word.", style = MaterialTheme.typography.bodySmall, color = ExpeditaTema.colores.sello)
         // Vista previa
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(pe.expedita.ui.tema.ExpeditaTema.colores.hoja).border(1.dp, pe.expedita.ui.tema.ExpeditaTema.colores.linea, RoundedCornerShape(8.dp)).padding(16.dp),

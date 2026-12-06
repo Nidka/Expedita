@@ -90,8 +90,17 @@ import pe.expedita.ui.componentes.Fila
 import pe.expedita.ui.componentes.Insignia
 import pe.expedita.ui.componentes.Lista
 import pe.expedita.ui.componentes.Mono
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.ui.text.style.TextOverflow
+import pe.expedita.ui.componentes.AccionMenu
+import pe.expedita.ui.componentes.AccionPrincipal
+import pe.expedita.ui.componentes.PlantillaDetalle
 import pe.expedita.ui.componentes.Pagina
-import pe.expedita.ui.componentes.Pose
+import pe.expedita.ui.tema.tweenCorto
 import pe.expedita.ui.componentes.Seccion
 import pe.expedita.ui.componentes.Tarjeta
 import pe.expedita.ui.componentes.Vence
@@ -151,7 +160,8 @@ fun PantallaFicha(id: String, alVolver: () -> Unit, alRegistrar: (String) -> Uni
     val snackbar = LocalSnackbar.current
 
     if (exp == null) {
-        if (!d.cargando) Pagina { EstadoVacio("No se encontró el expediente", Pose.ESPALDAS, accion = { BotonContorno("Volver", alVolver) }) }
+        if (d.cargando) pe.expedita.ui.componentes.ConEsqueleto(true, { pe.expedita.ui.componentes.EsqueletoFicha() }) { }
+        else Pagina { EstadoVacio("No se encontró el expediente", accion = { BotonContorno("Volver", alVolver) }) }
         return
     }
 
@@ -171,63 +181,80 @@ fun PantallaFicha(id: String, alVolver: () -> Unit, alRegistrar: (String) -> Uni
         }
     }
 
-    LazyColumn(Modifier.fillMaxWidth()) {
-        item {
-            Pagina {
-                Column(verticalArrangement = Arrangement.spacedBy(24.dp), modifier = Modifier.padding(bottom = 32.dp)) {
-                    Column {
-                        BotonTexto("Expedientes", alVolver, Modifier.padding(top = 8.dp), icono = Iconos.Izquierda)
-                        EncabezadoPagina(
-                            titulo = exp.codigo?.ifEmpty { null } ?: "Expediente",
-                            descripcion = "${exp.numero} · ${partes(exp)}",
-                            acciones = {
-                                BotonPrimario("Registrar acción", { alRegistrar(exp.id) }, icono = Iconos.Registrar)
-                                Box {
-                                    IconButton({ menu = true }) { Icon(Iconos.Mas, contentDescription = "Más acciones") }
-                                    DropdownMenu(menu, { menu = false }) {
-                                        DropdownMenuItem(
-                                            text = { Text("Revisado en CEJ: sin novedad") },
-                                            onClick = {
-                                                menu = false
-                                                intentar("Revisión registrada") {
-                                                    registrarAccion(
-                                                        c,
-                                                        RegistrarAccionCmd(
-                                                            expedienteId = exp.id,
-                                                            fecha = d.hoy,
-                                                            tipo = TipoAccion.REVISION_EN_CEJ,
-                                                            descripcion = "Revisión en CEJ: sin novedad.",
-                                                            responsable = d.sesion.miembro.nombre,
-                                                            origen = OrigenAccion.CEJ,
-                                                            cumplirProximas = false,
-                                                        ),
-                                                    )
-                                                }
-                                            },
-                                        )
-                                        DropdownMenuItem(text = { Text("Programar audiencia") }, onClick = { menu = false; programarAudiencia(exp.id) })
-                                        DropdownMenuItem(text = { Text("Redactar escrito") }, onClick = { menu = false; navegar("/escritos?exp=${exp.id}") })
-                                        DropdownMenuItem(text = { Text("Compartir avance") }, onClick = { menu = false; compartiendo = true })
-                                        DropdownMenuItem(text = { Text("Editar datos") }, onClick = { menu = false; editandoExp = true })
-                                        DropdownMenuItem(text = { Text("Abrir el buscador del CEJ") }, onClick = { menu = false; uri.openUri(URL_CEJ) })
-                                        val activo = exp.estado == EstadoExpediente.ACTIVO
-                                        DropdownMenuItem(
-                                            text = { Text(if (activo) "Archivar expediente" else "Reactivar expediente") },
-                                            onClick = {
-                                                menu = false
-                                                intentar(if (activo) "Expediente archivado" else "Expediente reactivado") {
-                                                    c.expedientes.actualizar(exp.id, Cambios<Expediente>().fijar("estado", if (activo) "archivado" else "activo"))
-                                                }
-                                            },
-                                        )
-                                    }
-                                }
-                            },
-                        )
-                    }
+    var pestana by remember(exp.id) { mutableStateOf("Resumen") }
+    val acciones = listOf(
+        AccionMenu("Revisado en CEJ: sin novedad", {
+            intentar("Revisión registrada") {
+                registrarAccion(
+                    c,
+                    RegistrarAccionCmd(
+                        expedienteId = exp.id,
+                        fecha = d.hoy,
+                        tipo = TipoAccion.REVISION_EN_CEJ,
+                        descripcion = "Revisión en CEJ: sin novedad.",
+                        responsable = d.sesion.miembro.nombre,
+                        origen = OrigenAccion.CEJ,
+                        cumplirProximas = false,
+                    ),
+                )
+            }
+        }),
+        AccionMenu("Programar audiencia", { programarAudiencia(exp.id) }),
+        AccionMenu("Redactar escrito", { navegar("/escritos?exp=${exp.id}") }),
+        AccionMenu("Compartir avance", { compartiendo = true }),
+        AccionMenu("Editar datos", { editandoExp = true }),
+        AccionMenu("Abrir el buscador del CEJ", { uri.openUri(URL_CEJ) }),
+        exp.estado.let { est ->
+            val activo = est == EstadoExpediente.ACTIVO
+            AccionMenu(if (activo) "Archivar expediente" else "Reactivar expediente", {
+                intentar(if (activo) "Expediente archivado" else "Expediente reactivado") {
+                    c.expedientes.actualizar(exp.id, Cambios<Expediente>().fijar("estado", if (activo) "archivado" else "activo"))
+                }
+            }, destructiva = activo)
+        },
+    )
 
-                    val principal: @Composable () -> Unit = {
-                        Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+    PlantillaDetalle(
+        ruta = listOf("Expedientes" to alVolver),
+        titulo = exp.codigo?.ifEmpty { null } ?: "Expediente",
+        identidad = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Mono(exp.numero, color = ExpeditaTema.colores.grafito)
+                    Text(
+                        if (exp.estado == EstadoExpediente.ACTIVO) "Activo" else "Archivado",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (exp.estado == EstadoExpediente.ACTIVO) ExpeditaTema.colores.musgo else ExpeditaTema.colores.grafito,
+                    )
+                }
+                Text(partes(exp), style = MaterialTheme.typography.bodyMedium, color = ExpeditaTema.colores.textoCuerpo, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        },
+        accionPrincipal = AccionPrincipal("Registrar acción", { alRegistrar(exp.id) }, Iconos.Registrar),
+        accionesSecundarias = acciones,
+        pestanas = listOf("Resumen", "Historial", "Consulta CEJ"),
+        pestanaActual = pestana,
+        alCambiarPestana = { pestana = it },
+        datosClave = { DatosClave(exp, d, mov?.dias) },
+        contenido = {
+            AnimatedContent(
+                pestana,
+                transitionSpec = { fadeIn(tweenCorto()) togetherWith fadeOut(tweenCorto()) },
+                label = "pestanaFicha",
+            ) { actual ->
+                Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                    when (actual) {
+                        "Historial" -> Seccion("Historial") {
+                            if (items.isEmpty()) {
+                                EstadoVacio("Sin movimientos registrados", detalle = "Registra la primera acción de impulso.")
+                            } else {
+                                Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(start = 4.dp)) {
+                                    for (h in items) ItemHistorialVista(h, puedeBorrar = h.accion != null && puedeEliminar(d.sesion.miembro, h.accion.creadoPor), alEditar = { editandoAccion = it }) { borrando = it }
+                                }
+                            }
+                        }
+                        "Consulta CEJ" -> DesgloseCej(exp.numero) { alRegistrar(exp.id) }
+                        else -> {
                             Tarjeta {
                                 Text(via?.nombre ?: "", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
                                 if (via != null) RutaEtapas(via.etapas, exp.etapa)
@@ -263,31 +290,12 @@ fun PantallaFicha(id: String, alVolver: () -> Unit, alRegistrar: (String) -> Uni
                                     }
                                 }
                             }) { cambios, ok, id -> intentar(ok) { editarAccion(c, id, cambios) } }
-                            Seccion("Historial") {
-                                if (items.isEmpty()) {
-                                    EstadoVacio("Sin movimientos registrados", Pose.MARTILLO, texto = "Registra la primera acción de impulso.")
-                                } else {
-                                    Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(start = 4.dp)) {
-                                        for (h in items) ItemHistorialVista(h, puedeBorrar = h.accion != null && puedeEliminar(d.sesion.miembro, h.accion.creadoPor), alEditar = { editandoAccion = it }) { borrando = it }
-                                    }
-                                }
-                            }
                         }
-                    }
-                    val datos: @Composable () -> Unit = { TarjetaDatos(exp, d, mov?.dias) }
-                    val cej: @Composable () -> Unit = { DesgloseCej(exp.numero) { alRegistrar(exp.id) } }
-                    if (amplio) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(24.dp)) { principal(); cej() }
-                            Box(Modifier.width(300.dp)) { datos() }
-                        }
-                    } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(24.dp)) { datos(); principal(); cej() }
                     }
                 }
             }
-        }
-    }
+        },
+    )
 
     if (editandoExp) EditarExpediente(exp, alCerrar = { editandoExp = false })
     if (compartiendo) DialogoCompartirAvance(exp, abierto = true, alCerrar = { compartiendo = false })
@@ -446,7 +454,7 @@ private fun DesgloseCej(numero: String, alRegistrarRevision: () -> Unit) {
 }
 
 @Composable
-private fun TarjetaDatos(exp: Expediente, d: Datos, diasSinMov: Int?) {
+private fun ColumnScope.DatosClave(exp: Expediente, d: Datos, diasSinMov: Int?) {
     val filas = listOf(
         "Estado" to if (exp.estado == EstadoExpediente.ACTIVO) "Activo" else "Archivado",
         "Materia" to exp.materia,
@@ -464,15 +472,10 @@ private fun TarjetaDatos(exp: Expediente, d: Datos, diasSinMov: Int?) {
         "Días sin movimiento" to diasSinMov?.toString(),
         "Notas" to exp.notas,
     ).filter { !it.second.isNullOrEmpty() }
-    Tarjeta {
-        Text("Datos", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            for ((k, v) in filas) {
-                Column {
-                    Text(k, style = MaterialTheme.typography.labelMedium, color = ExpeditaTema.colores.grafito)
-                    Text(v!!, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
+    for ((k, v) in filas) {
+        Column {
+            Text(k, style = MaterialTheme.typography.labelMedium, color = ExpeditaTema.colores.grafito)
+            Text(v!!, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

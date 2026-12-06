@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import pe.expedita.domain.shared.sumarDias
 import pe.expedita.application.Cambios
 import pe.expedita.application.casosuso.RegistrarNotificacionCmd
 import pe.expedita.application.casosuso.previsualizarPlazo
@@ -80,13 +81,24 @@ import pe.expedita.ui.LocalAnchoAmplio
 import pe.expedita.ui.RutaRegistrar
 import pe.expedita.ui.componentes.CampoFecha
 import pe.expedita.ui.componentes.CasillaTexto
-import pe.expedita.ui.componentes.DialogoForm
+import pe.expedita.ui.componentes.FilaCampos
+import pe.expedita.ui.componentes.PanelFormulario
+import pe.expedita.ui.expedientes.MasOpciones
 import pe.expedita.ui.componentes.EncabezadoPagina
 import pe.expedita.ui.componentes.EstadoVacio
 import pe.expedita.ui.componentes.Lista
 import pe.expedita.ui.componentes.Mono
-import pe.expedita.ui.componentes.Pagina
-import pe.expedita.ui.componentes.Pose
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import pe.expedita.ui.ClaseAncho
+import pe.expedita.ui.LocalClaseAncho
+import pe.expedita.ui.componentes.AccionPrincipal
+import pe.expedita.ui.componentes.ChipFiltro
+import pe.expedita.ui.componentes.EstadoContenido
+import pe.expedita.ui.componentes.PlantillaLista
+import pe.expedita.ui.expedientes.HerramientasLista
 import pe.expedita.ui.componentes.Selector
 import pe.expedita.ui.componentes.Separador
 import pe.expedita.ui.componentes.Vence
@@ -131,6 +143,14 @@ fun PantallaBandeja(abrirNueva: Boolean, alAbrir: (String) -> Unit, alRegistrar:
                         .fijar("estado", if (atendida) "atendida" else "pendiente")
                         .fijar("atendida_en", if (atendida) d.hoy else null as LocalDate?),
                 )
+                if (!atendida) {
+                    val r = snackbar.showSnackbar("Notificación reabierta", actionLabel = "Deshacer", duration = SnackbarDuration.Long)
+                    if (r == SnackbarResult.ActionPerformed) {
+                        runCatching {
+                            c.notificaciones.actualizar(id, Cambios<Notificacion>().fijar("estado", "atendida").fijar("atendida_en", d.hoy))
+                        }
+                    }
+                }
             } catch (e: Exception) {
                 avisar(e.message ?: "No se pudo guardar.")
             }
@@ -153,66 +173,148 @@ fun PantallaBandeja(abrirNueva: Boolean, alAbrir: (String) -> Unit, alRegistrar:
         }
     }
 
-    LazyColumn(Modifier.fillMaxWidth()) {
-        item {
-            Pagina {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(bottom = 32.dp)) {
-                    EncabezadoPagina(
-                        "Notificaciones",
-                        "Avisos del SINOE y de los juzgados, con el plazo calculado en días hábiles.",
-                        acciones = { BotonPrimario("Nueva notificación", { nueva = true }) },
-                        ayuda = "notificaciones",
-                    )
-                    if (sinoe != null && sinoe.configurado) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            val u = sinoe.ultima
-                            Text(
-                                "Correo del SINOE: " + if (sinoe.revisando) "revisando…" else if (u != null) "revisado a las ${sinoe.horaLima(u)}" else "pendiente de revisar",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = ExpeditaTema.colores.grafito,
-                            )
-                            sinoe.error?.let { Text("· $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-                            BotonTexto("Revisar ahora", { scope.launch { sinoe.revisar(true) } }, habilitado = !sinoe.revisando)
-                        }
-                    }
-                    PrimaryTabRow(pestana, containerColor = MaterialTheme.colorScheme.background) {
-                        Tab(pestana == 0, { pestana = 0 }, text = { Text("Pendientes · $pendientes") })
-                        Tab(pestana == 1, { pestana = 1 }, text = { Text("Atendidas") })
-                    }
-                    val estado = if (pestana == 0) EstadoNotificacion.PENDIENTE else EstadoNotificacion.ATENDIDA
-                    val items = ordenadas.filter { it.estado == estado }
-                    if (items.isEmpty()) {
-                        if (estado == EstadoNotificacion.PENDIENTE) {
-                            EstadoVacio(
-                                "No hay notificaciones pendientes",
-                                Pose.LIBROS,
-                                texto = "Cuando llegue un aviso del SINOE, pégalo aquí y calculamos el plazo.",
-                                accion = { BotonContorno("Registrar una notificación", { nueva = true }) },
-                            )
-                        } else {
-                            EstadoVacio("Aún no hay notificaciones atendidas")
-                        }
-                    } else {
-                        ListaPlazos {
-                            for (n in items) {
-                                FilaNotificacion(
-                                    n, d, estado,
-                                    alAbrir = alAbrir,
-                                    alDefinir = { definiendo = n },
-                                    alRegistrar = { alRegistrar(RutaRegistrar(notificacionId = n.id)) },
-                                    alAtendida = { marcarAtendida(n.id) },
-                                    alReabrir = { cambiarEstado(n.id, false) },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+    var busqueda by remember { mutableStateOf("") }
+    var seleccionada by remember { mutableStateOf<String?>(null) }
+    val muyAmplio = LocalClaseAncho.current == ClaseAncho.MUY_AMPLIO
+    // «Nueva»: pendiente que llegó en los últimos 2 días y que aún no abriste en esta sesión (no hay estado «leída» guardado).
+    val vistas = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+    val estadoPestana = if (pestana == 0) EstadoNotificacion.PENDIENTE else EstadoNotificacion.ATENDIDA
+    val q = busqueda.trim().lowercase()
+    val items = remember(ordenadas, estadoPestana, q, d.expPorId) {
+        ordenadas.filter { n ->
+            n.estado == estadoPestana && (q.isEmpty() ||
+                listOf(n.asunto, n.numero, n.resumen, n.expedienteId?.let { d.expPorId[it]?.let(::etiquetaExp) })
+                    .joinToString(" ") { it ?: "" }.lowercase().contains(q))
         }
     }
+    val contenidoEstado = when {
+        d.cargando && d.notificaciones.isEmpty() -> EstadoContenido.Cargando
+        items.isEmpty() && q.isNotEmpty() -> EstadoContenido.Vacio("Nada coincide con tu búsqueda", detalle = "Prueba con otro texto o con el número del expediente.", icono = pe.expedita.ui.tema.IconosCasos.Campana)
+        items.isEmpty() && estadoPestana == EstadoNotificacion.PENDIENTE -> EstadoContenido.Vacio(
+            "No hay notificaciones pendientes",
+            detalle = "Cuando llegue un aviso del SINOE, pégalo aquí y calculamos el plazo.",
+            accion = AccionPrincipal("Registrar una notificación", { nueva = true }),
+            icono = pe.expedita.ui.tema.IconosCasos.Campana,
+        )
+        items.isEmpty() -> EstadoContenido.Vacio("Aún no hay notificaciones atendidas", icono = pe.expedita.ui.tema.IconosCasos.Campana)
+        else -> EstadoContenido.Listo
+    }
+
+    PlantillaLista(
+        titulo = "Notificaciones",
+        cantidad = items.size,
+        accionPrincipal = AccionPrincipal("Nueva notificación", { nueva = true }, Iconos.Registrar),
+        herramientas = {
+            HerramientasLista(
+                busqueda = busqueda,
+                alBuscar = { busqueda = it },
+                placeholder = "Asunto, expediente o resumen",
+                contador = if (sinoe != null && sinoe.configurado) {
+                    val u = sinoe.ultima
+                    "Correo del SINOE: " + if (sinoe.revisando) "revisando…" else if (u != null) "revisado a las ${sinoe.horaLima(u)}" else "pendiente de revisar"
+                } else null,
+                filtros = {
+                    ChipFiltro("Pendientes · $pendientes", pestana == 0, { pestana = 0 })
+                    ChipFiltro("Atendidas", pestana == 1, { pestana = 1 })
+                    if (sinoe != null && sinoe.configurado) BotonTexto("Revisar ahora", { scope.launch { sinoe.revisar(true) } }, habilitado = !sinoe.revisando)
+                },
+            )
+            sinoe?.error?.let { Text(it, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall, color = ExpeditaTema.colores.lacre) }
+        },
+        estado = contenidoEstado,
+        contenido = {
+            items(items, key = { it.id }) { n ->
+                Column(Modifier.animateItem().padding(bottom = if (esCompacto()) 10.dp else 0.dp)) {
+                    FilaNotificacion(
+                        n, d, estadoPestana,
+                        nueva = n.estado == EstadoNotificacion.PENDIENTE && n.id !in vistas && n.recibido >= sumarDias(d.hoy, -2),
+                        alAbrir = { vistas.add(n.id); alAbrir(it) },
+                        alDefinir = { definiendo = n },
+                        alRegistrar = { alRegistrar(RutaRegistrar(notificacionId = n.id)) },
+                        alAtendida = { marcarAtendida(n.id) },
+                        alReabrir = { cambiarEstado(n.id, false) },
+                        alSeleccionar = if (muyAmplio) ({ vistas.add(n.id); seleccionada = n.id }) else null,
+                    )
+                }
+            }
+        },
+        detalle = {
+            val sel = seleccionada?.let { id -> d.notificaciones.firstOrNull { it.id == id } }
+            if (sel == null) {
+                EstadoVacio("Elige una notificación", icono = pe.expedita.ui.tema.IconosCasos.Campana, detalle = "Verás el aviso completo aquí, sin salir de la lista.")
+            } else {
+                DetalleNotificacion(
+                    sel, d,
+                    alAbrir = alAbrir,
+                    alDefinir = { definiendo = sel },
+                    alRegistrar = { alRegistrar(RutaRegistrar(notificacionId = sel.id)) },
+                    alAtendida = { marcarAtendida(sel.id) },
+                    alReabrir = { cambiarEstado(sel.id, false) },
+                )
+            }
+        },
+    )
 
     if (nueva) NuevaNotificacion(alCerrar = { nueva = false })
     definiendo?.let { DefinirPlazo(it, alCerrar = { definiendo = null }) }
+}
+
+@Composable
+private fun estadoNotif(n: Notificacion, d: pe.expedita.ui.Datos, estado: EstadoNotificacion): Pair<TipoPlazo, String> {
+    val restantes = n.vencimiento?.let { d.calendario.habilesEntre(d.hoy, it) }
+    return when {
+        estado == EstadoNotificacion.ATENDIDA -> TipoPlazo.CUMPLIDO to "Atendida"
+        n.vencimiento == null || restantes == null -> TipoPlazo.PROXIMO to "Sin plazo definido"
+        restantes < 0 -> TipoPlazo.VENCIDO to "Vencido hace ${plural(-restantes, "día hábil", "días hábiles")}"
+        n.vencimiento == d.hoy -> TipoPlazo.HOY to "Vence hoy"
+        else -> TipoPlazo.PROXIMO to "${fechaCorta(n.vencimiento!!)} · faltan ${plural(restantes, "día hábil", "días hábiles")}"
+    }
+}
+
+/** Panel de detalle (desde MUY_AMPLIO): el aviso completo con sus acciones. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DetalleNotificacion(
+    n: Notificacion,
+    d: pe.expedita.ui.Datos,
+    alAbrir: (String) -> Unit,
+    alDefinir: () -> Unit,
+    alRegistrar: () -> Unit,
+    alAtendida: () -> Unit,
+    alReabrir: () -> Unit,
+) {
+    val x = ExpeditaTema.colores
+    val exp = n.expedienteId?.let { d.expPorId[it] }
+    val estado = n.estado
+    val (tipo, textoEstado) = estadoNotif(n, d, estado)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        EstadoPlazo(tipo, textoEstado)
+        Text(n.asunto, style = MaterialTheme.typography.headlineSmall)
+        Mono(if (exp != null) etiquetaExp(exp) else n.numero, color = x.grafito)
+        Text(
+            "Notificada ${fecha(n.recibido)}${if (n.casilla) " por casilla" else ""}" + (n.vencimiento?.let { " · vence ${fecha(it)}" } ?: ""),
+            style = MaterialTheme.typography.bodyMedium,
+            color = x.textoCuerpo,
+        )
+        if (!n.resumen.isNullOrEmpty()) Text(n.resumen!!, style = MaterialTheme.typography.bodyMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (estado == EstadoNotificacion.PENDIENTE) {
+                BotonPrimario("Registrar acción", alRegistrar)
+                if (n.vencimiento == null) BotonContorno("Definir plazo", alDefinir)
+                BotonContorno("Atendida", alAtendida, icono = Iconos.Check)
+            } else {
+                BotonContorno("Reabrir", alReabrir)
+            }
+            if (exp != null) BotonTexto("Abrir expediente", { alAbrir(exp.id) })
+        }
+        if (!n.texto.isNullOrEmpty()) {
+            Text(
+                n.texto!!,
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceVariant).padding(12.dp),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -226,17 +328,11 @@ private fun FilaNotificacion(
     alRegistrar: () -> Unit,
     alAtendida: () -> Unit,
     alReabrir: () -> Unit,
+    alSeleccionar: (() -> Unit)? = null,
+    nueva: Boolean = false,
 ) {
-    val compacta = esCompacto()
-    val restantes = n.vencimiento?.let { d.calendario.habilesEntre(d.hoy, it) }
     val exp = n.expedienteId?.let { d.expPorId[it] }
-    val (tipo, textoEstado) = when {
-        estado == EstadoNotificacion.ATENDIDA -> TipoPlazo.CUMPLIDO to "Atendida"
-        n.vencimiento == null || restantes == null -> TipoPlazo.PROXIMO to "Sin plazo definido"
-        restantes < 0 -> TipoPlazo.VENCIDO to "Vencido hace ${plural(-restantes, "día hábil", "días hábiles")}"
-        n.vencimiento == d.hoy -> TipoPlazo.HOY to "Vence hoy"
-        else -> TipoPlazo.PROXIMO to "${fechaCorta(n.vencimiento!!)} · faltan ${plural(restantes, "día hábil", "días hábiles")}"
-    }
+    val (tipo, textoEstado) = estadoNotif(n, d, estado)
     val origen = if (n.origen == pe.expedita.domain.OrigenNotificacion.GMAIL) "SINOE · " else ""
     val notificada = "${origen}notificada ${fecha(n.recibido)}${if (n.casilla) " por casilla" else ""}" +
         (if (estado == EstadoNotificacion.ATENDIDA && n.atendidaEn != null) " · atendida ${fecha(n.atendidaEn)}" else "") +
@@ -247,7 +343,8 @@ private fun FilaNotificacion(
         titulo = n.asunto,
         expediente = if (exp != null) etiquetaExp(exp) else n.numero,
         juzgado = notificada,
-        alPulsar = exp?.let { e -> { alAbrir(e.id) } },
+        alPulsar = alSeleccionar ?: exp?.let { e -> { alAbrir(e.id) } },
+        nuevo = nueva,
         acciones = {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (estado == EstadoNotificacion.PENDIENTE) {
@@ -384,41 +481,40 @@ fun NuevaNotificacion(alCerrar: () -> Unit) {
         }
     }
 
-    DialogoForm(
-        "Nueva notificación",
-        alCerrar,
-        "Pega el correo del SINOE o del juzgado. Nada se guarda hasta que lo confirmes.",
-        pie = {
-            BotonTexto("Cancelar", alCerrar)
-            BotonPrimario(if (guardando) "Guardando…" else "Guardar notificación", ::guardar, habilitado = !guardando && num != null && asunto.isNotBlank())
-        },
+    PanelFormulario(
+        abierto = true,
+        titulo = "Nueva notificación",
+        alCerrar = { if (!guardando) alCerrar() },
+        guardarTexto = if (guardando) "Guardando…" else "Guardar notificación",
+        guardarHabilitado = !guardando && num != null && asunto.isNotBlank(),
+        alGuardar = ::guardar,
     ) {
+        Text("Pega el correo del SINOE o del juzgado. Nada se guarda hasta que lo confirmes.", style = MaterialTheme.typography.bodySmall, color = ExpeditaTema.colores.grafito)
         CampoTextoLargo(texto, { texto = it }, "Texto del correo (opcional)", minLineas = 4, maxLineas = 8)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             BotonContorno("Extraer datos", ::extraer)
             BotonContorno(if (analizando) "Analizando…" else "Analizar con Claude", ::analizar, habilitado = !analizando)
             BotonContorno("Leer PDF de la resolución", { seleccionarArchivo(".pdf,application/pdf", ::analizarPdf) }, habilitado = !analizando && seleccionarArchivoDisponible)
         }
-        CampoTexto(
-            numero, { numero = it }, "N.° de expediente", Modifier.fillMaxWidth(),
-            ayuda = if (num != null) (if (existente != null) "Existe: ${etiquetaExp(existente)}" else "Nuevo · vía ${VIAS[via]?.nombre}")
-            else "Formato 00000-0000-0-0000-XX-XX-00",
-            mono = true,
-        )
-        CampoFecha(recibido, { recibido = it }, "Fecha de notificación", Modifier.fillMaxWidth(), maximo = d.hoy)
+        FilaCampos {
+            CampoTexto(
+                numero, { numero = it }, "N.° de expediente", Modifier.fillMaxWidth(),
+                ayuda = if (num != null) (if (existente != null) "Existe: ${etiquetaExp(existente)}" else "Nuevo · vía ${VIAS[via]?.nombre}")
+                else "Formato 00000-0000-0-0000-XX-XX-00",
+                mono = true,
+            )
+            CampoFecha(recibido, { recibido = it }, "Fecha de notificación", Modifier.fillMaxWidth(), maximo = d.hoy)
+        }
         CampoTexto(asunto, { asunto = it }, "Asunto", Modifier.fillMaxWidth())
         CasillaTexto(casilla, { casilla = it }, "Notificada por casilla electrónica (surte efecto al 2.º día hábil)")
         Selector("Acto a cumplir", actoId, listOf("") + actos.map { it.id }, { id -> if (id.isEmpty()) "Sin plazo del catálogo" else actos.firstOrNull { it.id == id }?.let(::textoActo) ?: id }, Modifier.fillMaxWidth()) { actoId = it }
         if (computo != null) {
-            Text(
-                computo.detalle,
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.secondaryContainer).padding(12.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-            )
+            Text(computo.detalle, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium, color = ExpeditaTema.colores.sello)
         }
-        CampoFecha(manual, { manual = it }, "Vencimiento fijado por la resolución", Modifier.fillMaxWidth(), ayuda = "Solo si la resolución fija un plazo propio; reemplaza al cálculo.", opcional = true)
-        CampoTextoLargo(resumen, { resumen = it }, "Resumen (opcional)", minLineas = 2)
+        MasOpciones(inicialAbierto = manual != null || resumen.isNotEmpty()) {
+            CampoFecha(manual, { manual = it }, "Vencimiento fijado por la resolución", Modifier.fillMaxWidth(), ayuda = "Solo si la resolución fija un plazo propio; reemplaza al cálculo.", opcional = true)
+            CampoTextoLargo(resumen, { resumen = it }, "Resumen (opcional)", minLineas = 2)
+        }
     }
 }
 
@@ -465,19 +561,21 @@ fun DefinirPlazo(notificacion: Notificacion, alCerrar: () -> Unit) {
         }
     }
 
-    DialogoForm(
-        "Definir plazo",
-        alCerrar,
-        "${notificacion.asunto} · notificada el ${notificacion.recibido}",
-        pie = {
-            BotonTexto("Cancelar", alCerrar)
-            BotonPrimario(if (guardando) "Guardando…" else "Guardar plazo", ::guardar, habilitado = !guardando && (actoId.isNotEmpty() || manual != null))
-        },
+    PanelFormulario(
+        abierto = true,
+        titulo = "Definir plazo",
+        alCerrar = { if (!guardando) alCerrar() },
+        guardarTexto = if (guardando) "Guardando…" else "Guardar plazo",
+        guardarHabilitado = !guardando && (actoId.isNotEmpty() || manual != null),
+        alGuardar = ::guardar,
     ) {
+        Text("${notificacion.asunto} · notificada el ${notificacion.recibido}", style = MaterialTheme.typography.bodyMedium, color = ExpeditaTema.colores.grafito)
         Selector("Acto a cumplir", actoId, listOf("") + actos.map { it.id }, { id -> if (id.isEmpty()) "Sin plazo del catálogo" else actos.firstOrNull { it.id == id }?.let { a -> "${a.nombre} — ${a.dias} ${if (a.unidad == UnidadPlazo.NATURALES) "naturales" else "hábiles"}" } ?: id }, Modifier.fillMaxWidth()) { actoId = it }
         CasillaTexto(casilla, { casilla = it }, "Notificada por casilla electrónica (surte efecto al 2.º día hábil)")
-        if (computo != null) Text(computo.detalle, style = MaterialTheme.typography.bodyMedium)
-        CampoFecha(manual, { manual = it }, "Vencimiento fijado por la resolución", Modifier.fillMaxWidth(), ayuda = "Solo si la resolución fija un plazo propio; reemplaza al cálculo.", opcional = true)
+        if (computo != null) Text(computo.detalle, style = MaterialTheme.typography.bodyMedium, color = ExpeditaTema.colores.sello)
+        MasOpciones(inicialAbierto = manual != null) {
+            CampoFecha(manual, { manual = it }, "Vencimiento fijado por la resolución", Modifier.fillMaxWidth(), ayuda = "Solo si la resolución fija un plazo propio; reemplaza al cálculo.", opcional = true)
+        }
         if (!notificacion.texto.isNullOrEmpty()) {
             BotonTexto(if (verTexto) "Ocultar el texto del aviso" else "Ver el texto del aviso", { verTexto = !verTexto })
             if (verTexto) {

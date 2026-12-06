@@ -23,7 +23,11 @@ import pe.expedita.domain.Rol
 import pe.expedita.ui.LocalAnchoAmplio
 import pe.expedita.ui.LocalEstudio
 import pe.expedita.ui.ayuda.BotonAyuda
-import pe.expedita.ui.componentes.EncabezadoPagina
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.text.style.TextOverflow
+import pe.expedita.ui.componentes.PlantillaAjustes
+import pe.expedita.ui.tema.ExpeditaTema
 import pe.expedita.ui.componentes.EstadoVacio
 import pe.expedita.ui.componentes.Pagina
 import pe.expedita.ui.fase2b.Pestanas
@@ -44,7 +48,7 @@ internal fun PanelesAjustes(izquierda: @Composable () -> Unit, derecha: @Composa
     }
 }
 
-/** Pestañas de Ajustes, en el orden de la web. El id es el valor de `?pestana=`. */
+/** Secciones de Ajustes, en orden. El id es el valor de `?pestana=`. */
 val PESTANAS_AJUSTES = listOf(
     "equipo" to "Equipo",
     "plazos" to "Plazos",
@@ -54,7 +58,11 @@ val PESTANAS_AJUSTES = listOf(
     "drive" to "Drive",
     "recordatorio" to "Recordatorio",
     "actividad" to "Actividad",
+    "accesibilidad" to "Accesibilidad",
 )
+
+/** Secciones que ve cualquier persona (no solo administradores). */
+private val SECCIONES_LIBRES = setOf("accesibilidad")
 
 /** Tema de ayuda de cada pestaña */
 private val AYUDA_PESTANA = mapOf(
@@ -67,10 +75,10 @@ private val AYUDA_PESTANA = mapOf(
 )
 
 /**
- * Ajustes del estudio (Ajustes.tsx): equipo, plazos, importar, exportar, SINOE, Drive, recordatorio y actividad.
- * Solo administradores.
+ * Ajustes (anatomía «Ajustes»: índice de secciones a la izquierda y la sección elegida al lado): equipo, plazos, importar,
+ * exportar, SINOE, Drive, recordatorio y actividad (solo administradores) y accesibilidad (todos).
  *
- * @param pestanaInicial valor de `?pestana=` (equipo, plazos, importar, exportar, sinoe, drive, recordatorio, actividad)
+ * @param pestanaInicial valor de `?pestana=` (equipo, plazos, importar, exportar, sinoe, drive, recordatorio, actividad, accesibilidad)
  * @param alNavegar recibe rutas de la web («/primeros-pasos», «/ayuda», …)
  * @param alAbrirExpediente abre la ficha de un expediente
  */
@@ -82,39 +90,38 @@ fun PantallaAjustes(
 ) {
     val estudio = LocalEstudio.current
     val d by estudio.datos.collectAsState()
-    var pestana by remember(pestanaInicial) { mutableStateOf(PESTANAS_AJUSTES.map { it.first }.firstOrNull { it == pestanaInicial } ?: "equipo") }
+    val admin = d.sesion.miembro.rol == Rol.ADMIN
+    val visibles = PESTANAS_AJUSTES.filter { admin || it.first in SECCIONES_LIBRES }
+    val porDefecto = if (admin) "plazos" else "accesibilidad"
+    var pestana by remember(pestanaInicial, admin) { mutableStateOf(visibles.map { it.first }.firstOrNull { it == pestanaInicial } ?: porDefecto) }
+    val nombre = visibles.firstOrNull { it.first == pestana }?.second ?: visibles.first().second
 
-    if (d.sesion.miembro.rol != Rol.ADMIN) {
-        EstadoVacio("Solo los administradores pueden cambiar los ajustes")
-        return
-    }
-
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-        Pagina {
-            Column(Modifier.padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                EncabezadoPagina(
-                    "Ajustes",
-                    d.sesion.orgNombre,
-                    acciones = { BotonContorno("Primeros pasos", { alNavegar("/primeros-pasos") }) },
-                )
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Pestanas(PESTANAS_AJUSTES.map { it.first }, pestana, { id -> PESTANAS_AJUSTES.first { it.first == id }.second }, { pestana = it })
-                    }
+    PlantillaAjustes(
+        secciones = visibles.map { it.second },
+        actual = nombre,
+        alElegir = { s -> visibles.firstOrNull { it.second == s }?.let { pestana = it.first } },
+        abiertaInicial = pestanaInicial != null,
+    ) {
+        // Dentro de una sección ya no hay sitio para dos paneles lado a lado.
+        CompositionLocalProvider(LocalAnchoAmplio provides false) {
+            if (admin) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(d.sesion.orgNombre, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = ExpeditaTema.colores.grafito, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BotonContorno("Primeros pasos", { alNavegar("/primeros-pasos") })
                     AYUDA_PESTANA[pestana]?.let { BotonAyuda(it, alNavegar) }
                 }
-                when (pestana) {
-                    "equipo" -> PestanaEquipo()
-                    "plazos" -> PestanaPlazos()
-                    "importar" -> PestanaImportar()
-                    "exportar" -> PestanaExportar()
-                    "sinoe" -> PestanaSinoe()
-                    "drive" -> PestanaDrive(alAbrirExpediente)
-                    "recordatorio" -> PestanaRecordatorio()
-                    "actividad" -> PestanaActividad()
-                }
+            }
+            when (pestana) {
+                "equipo" -> PestanaEquipo()
+                "plazos" -> PestanaPlazos()
+                "importar" -> PestanaImportar()
+                "exportar" -> PestanaExportar()
+                "sinoe" -> PestanaSinoe()
+                "drive" -> PestanaDrive(alAbrirExpediente)
+                "recordatorio" -> PestanaRecordatorio()
+                "actividad" -> PestanaActividad()
+                "accesibilidad" -> SeccionAccesibilidad()
             }
         }
     }
 }
-

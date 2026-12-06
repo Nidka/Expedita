@@ -23,7 +23,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -56,6 +58,7 @@ import pe.expedita.ui.componentes.Separador
 import pe.expedita.ui.etiquetaExp
 import pe.expedita.ui.partes
 import pe.expedita.ui.tema.ExpeditaTema
+import pe.expedita.ui.tema.anilloFoco
 
 /** Color de las barras de los gráficos: Sello, el único acento. */
 @Composable
@@ -99,7 +102,7 @@ fun CampoTexto(
                 cursorBrush = SolidColor(ExpeditaTema.colores.sello),
                 interactionSource = interaccion,
                 decorationBox = { interno ->
-                    Box(Modifier.heightIn(min = 44.dp).padding(vertical = if (lineas == 1) 0.dp else 10.dp), contentAlignment = if (lineas == 1) Alignment.CenterStart else Alignment.TopStart) {
+                    Box(Modifier.heightIn(min = pe.expedita.ui.tema.altoCampo()).padding(vertical = if (lineas == 1) 0.dp else 10.dp), contentAlignment = if (lineas == 1) Alignment.CenterStart else Alignment.TopStart) {
                         if (valor.isEmpty() && marcador != null) Text(marcador, style = estilo, color = ExpeditaTema.colores.grafito)
                         interno()
                     }
@@ -118,21 +121,8 @@ fun Dialogo(
     botones: @Composable () -> Unit,
     contenido: @Composable () -> Unit,
 ) {
-    if (pe.expedita.ui.esCompacto()) {
-        pe.expedita.ui.componentes.DialogoForm(titulo, alCerrar, descripcion, pie = { botones() }) { contenido() }
-        return
-    }
-    AlertDialog(
-        onDismissRequest = alCerrar,
-        title = { Text(titulo) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (descripcion != null) Text(descripcion, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                contenido()
-            }
-        },
-        confirmButton = { Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { botones() } },
-    )
+    // Misma anatomía en todos los tamaños (centrado de 560 dp o pantalla completa) y con la animación de entrada.
+    pe.expedita.ui.componentes.DialogoForm(titulo, alCerrar, descripcion, pie = { botones() }) { contenido() }
 }
 
 /** Pregunta de confirmación (el `window.confirm` de la web). */
@@ -144,17 +134,27 @@ fun Confirmar(
     etiqueta: String = "Continuar",
     destructivo: Boolean = false,
 ) {
-    AlertDialog(
-        modifier = modificadorConfirmacion(),
-        properties = propiedadesConfirmacion(),
-        onDismissRequest = alCancelar,
-        text = { Text(texto) },
-        confirmButton = {
-            if (destructivo) BotonDestructivo(etiqueta, alConfirmar) else BotonPrimario(etiqueta, alConfirmar)
-        },
-        dismissButton = { BotonTexto("Cancelar", alCancelar) },
-    )
+    // Misma entrada que el resto de diálogos (fundido + escala 0.96) y Esc / clic fuera para cancelar.
+    androidx.compose.ui.window.Dialog(alCancelar, propiedadesConfirmacion()) {
+        pe.expedita.ui.tema.AparecerDialogo(modificadorConfirmacion()) {
+            androidx.compose.material3.Surface(
+                Modifier.widthIn(max = 420.dp),
+                shape = MaterialTheme.shapes.large,
+                color = ExpeditaTema.colores.hoja,
+                border = BorderStroke(1.dp, ExpeditaTema.colores.linea),
+            ) {
+                Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    Text(texto, style = MaterialTheme.typography.bodyLarge)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+                        BotonTexto("Cancelar", alCancelar)
+                        if (destructivo) BotonDestructivo(etiqueta, alConfirmar) else BotonPrimario(etiqueta, alConfirmar)
+                    }
+                }
+            }
+        }
+    }
 }
+
 
 /** Interruptor con texto a la izquierda. */
 @Composable
@@ -164,7 +164,7 @@ fun Interruptor(texto: String, valor: Boolean, alCambiar: (Boolean) -> Unit, mod
             Text(texto, style = MaterialTheme.typography.bodyMedium)
             if (detalle != null) Text(detalle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(valor, alCambiar, enabled = habilitado)
+        Switch(valor, alCambiar, Modifier.anilloFoco(androidx.compose.foundation.shape.CircleShape).semantics { contentDescription = texto }, enabled = habilitado)
     }
 }
 
@@ -201,7 +201,7 @@ fun SelectorExpedienteCampo(
                 shape = MaterialTheme.shapes.small,
                 colors = CardDefaults.cardColors(containerColor = ExpeditaTema.colores.hoja),
                 elevation = CardDefaults.cardElevation(0.dp),
-                border = BorderStroke(1.dp, ExpeditaTema.colores.bordeControl),
+                border = BorderStroke(ExpeditaTema.colores.anchoBordeControl, ExpeditaTema.colores.bordeControl),
 ) {
                 Row(Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -258,7 +258,7 @@ fun <T> Pestanas(opciones: List<T>, elegida: T, texto: (T) -> String, alElegir: 
         for (o in opciones) {
             val activa = o == elegida
             Column(
-                Modifier.heightIn(min = if (pe.expedita.ui.esCompacto()) 48.dp else 44.dp).clickable { alElegir(o) },
+                Modifier.heightIn(min = if (pe.expedita.ui.esCompacto()) 48.dp else pe.expedita.ui.tema.altoCampo()).anilloFoco().clickable { alElegir(o) },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {

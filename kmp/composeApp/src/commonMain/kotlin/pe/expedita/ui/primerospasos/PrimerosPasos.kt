@@ -40,9 +40,7 @@ import pe.expedita.domain.guia.PasoGuia
 import pe.expedita.ui.ayuda.BotonAyuda
 import pe.expedita.ui.ayuda.TEXTO_PASO
 import pe.expedita.ui.componentes.EncabezadoPagina
-import pe.expedita.ui.componentes.Michi
 import pe.expedita.ui.componentes.Pagina
-import pe.expedita.ui.componentes.Pose
 import pe.expedita.ui.componentes.Separador
 
 /** Barra de progreso de la guía (también sirve en Hoy y en Ayuda). */
@@ -79,7 +77,6 @@ fun PantallaPrimerosPasos(alNavegar: (String) -> Unit) {
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
                     Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                        Michi(if (g.completo) Pose.FELIZ else Pose.LIBROS, Modifier.size(72.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                                 Text(
@@ -144,11 +141,8 @@ private fun Paso(paso: PasoGuia, numero: Int, abierto: Boolean, alternar: () -> 
                 Modifier.size(32.dp).clip(CircleShape).background(if (paso.hecho) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    if (paso.hecho) "✓" else "$numero",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = if (paso.hecho) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (paso.hecho) pe.expedita.ui.componentes.CheckAnimado(true, tamaño = 20.dp, color = MaterialTheme.colorScheme.onPrimary)
+                else Text("$numero", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(

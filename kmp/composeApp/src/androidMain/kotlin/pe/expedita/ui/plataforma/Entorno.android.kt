@@ -53,3 +53,5 @@ actual fun seleccionarArchivo(extensiones: String, alElegir: (nombre: String, by
 }
 
 actual fun rutaInicial(): String = rutaDeEnlaceAndroid()
+
+actual fun prefiereReducirMovimiento(): Boolean = false

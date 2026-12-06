@@ -37,6 +37,12 @@ import pe.expedita.ui.acceso.PantallaAcceso
 import pe.expedita.ui.acceso.PantallaCrearEstudio
 import pe.expedita.ui.componentes.Cargando
 import pe.expedita.ui.tema.TemaExpedita
+import pe.expedita.ui.tema.TemaElegido
+import pe.expedita.ui.tema.PreferenciasAccesibilidad
+import pe.expedita.ui.tema.LocalPreferenciasAccesibilidad
+import pe.expedita.ui.tema.LocalCambiarPreferencias
+import pe.expedita.ui.tema.cargarPreferenciasAccesibilidad
+import pe.expedita.ui.tema.guardarPreferenciasAccesibilidad
 
 /**
  * Raíz de la app. La conexión a Supabase viene de [BuildConfig] (generado en compilación);
@@ -48,8 +54,15 @@ import pe.expedita.ui.tema.TemaExpedita
 fun App(urlRedireccion: String? = null) {
     // Se lee antes de crear el cliente de Supabase, que limpia la dirección tras importar la sesión del enlace.
     remember { rutaDeArranque }
-    var oscuroManual by remember { mutableStateOf<Boolean?>(null) }
-    val oscuro = oscuroManual ?: androidx.compose.foundation.isSystemInDarkTheme()
+    var prefs by remember { mutableStateOf(cargarPreferenciasAccesibilidad()) }
+    val cambiarPrefs = remember { { nuevas: PreferenciasAccesibilidad -> prefs = nuevas; guardarPreferenciasAccesibilidad(nuevas) } }
+    val sistemaOscuro = androidx.compose.foundation.isSystemInDarkTheme()
+    val oscuro = when (prefs.tema) {
+        TemaElegido.CLARO -> false
+        TemaElegido.OSCURO -> true
+        TemaElegido.SISTEMA -> sistemaOscuro
+    }
+    CompositionLocalProvider(LocalPreferenciasAccesibilidad provides prefs, LocalCambiarPreferencias provides cambiarPrefs) {
     TemaExpedita(oscuro) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             val alcance = rememberCoroutineScope()
@@ -83,9 +96,10 @@ fun App(urlRedireccion: String? = null) {
                     Text(fallo!!, color = MaterialTheme.colorScheme.error)
                 }
                 s == null -> Cargando()
-                else -> CompositionLocalProvider(LocalSesionApp provides s, pe.expedita.ui.LocalAlternarTema provides { oscuroManual = !oscuro }) { Raiz(s) }
+                else -> CompositionLocalProvider(LocalSesionApp provides s, pe.expedita.ui.LocalAlternarTema provides { cambiarPrefs(prefs.copy(tema = if (oscuro) TemaElegido.CLARO else TemaElegido.OSCURO)) }) { Raiz(s) }
             }
         }
+    }
     }
 }
 
