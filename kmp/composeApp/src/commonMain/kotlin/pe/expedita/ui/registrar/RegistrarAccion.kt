@@ -1,5 +1,6 @@
 package pe.expedita.ui.registrar
 
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,13 +13,15 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import pe.expedita.ui.tema.ExpeditaTema
+import pe.expedita.ui.componentes.BotonContorno
+import pe.expedita.ui.componentes.BotonPrimario
+import pe.expedita.ui.componentes.BotonTexto
+import pe.expedita.ui.componentes.CampoTexto
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -191,7 +194,7 @@ fun PantallaRegistrar(ruta: RutaRegistrar, alTerminar: (Id) -> Unit, alCancelar:
                 EncabezadoPagina(
                     "Registrar acción",
                     estado.notificacionAsunto?.let { "Atiende la notificación «$it»" } ?: "Escritos, visitas, llamadas y revisiones del CEJ",
-                    acciones = if (ruta.notificacionId == null) ({ OutlinedButton({ whatsapp = true }) { Text("Importar de WhatsApp") } }) else null,
+                    acciones = if (ruta.notificacionId == null) ({ BotonContorno("Importar de WhatsApp", { whatsapp = true }) }) else null,
                     ayuda = "registrar",
                 )
                 if (whatsapp) ImportarWhatsApp(alCerrar = { whatsapp = false })
@@ -201,33 +204,31 @@ fun PantallaRegistrar(ruta: RutaRegistrar, alTerminar: (Id) -> Unit, alCancelar:
                         if (exp != null) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("Expediente", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("Expediente", style = MaterialTheme.typography.labelMedium, color = ExpeditaTema.colores.grafito)
                                     Text(etiquetaExp(exp), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium))
-                                    Text(partes(exp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(partes(exp), style = MaterialTheme.typography.bodySmall, color = ExpeditaTema.colores.grafito)
                                 }
-                                if (ruta.notificacionId == null) TextButton({ estado.elegirExpediente(null) }) { Text("Cambiar") }
+                                if (ruta.notificacionId == null) BotonTexto("Cambiar", { estado.elegirExpediente(null) })
                             }
                         } else {
-                            OutlinedTextField(
+                            CampoTexto(
                                 f.busqueda,
                                 estado::buscar,
+                                "Expediente",
                                 Modifier.fillMaxWidth(),
-                                label = { Text("Expediente") },
-                                placeholder = { Text("Busca por código, número o cliente") },
-                                singleLine = true,
-                                isError = f.errores["exp"] != null,
-                                supportingText = f.errores["exp"]?.let { { Text(it) } },
+                                placeholder = "Busca por código, número o cliente",
+                                error = f.errores["exp"],
                             )
                             val q = f.busqueda.trim().lowercase()
                             if (q.isNotEmpty()) {
                                 val res = d.expedientes.filter {
                                     listOf(it.codigo, it.numero, it.cliente, it.demandante, it.demandado).joinToString(" ") { s -> s ?: "" }.lowercase().contains(q)
                                 }.take(6)
-                                if (res.isEmpty()) Text("Ningún expediente coincide.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (res.isEmpty()) Text("Ningún expediente coincide.", style = MaterialTheme.typography.bodySmall, color = ExpeditaTema.colores.grafito)
                                 for (e in res) {
                                     Column(Modifier.fillMaxWidth().clickable { estado.elegirExpediente(e.id) }.padding(vertical = 6.dp)) {
                                         Text(etiquetaExp(e), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium))
-                                        Text(partes(e), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(partes(e), style = MaterialTheme.typography.bodySmall, color = ExpeditaTema.colores.grafito)
                                     }
                                     HorizontalDivider()
                                 }
@@ -264,16 +265,15 @@ fun PantallaRegistrar(ruta: RutaRegistrar, alTerminar: (Id) -> Unit, alCancelar:
                         }
 
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            OutlinedTextField(
+                            CampoTexto(
                                 f.responsable,
                                 estado::responsable,
+                                "Responsable",
                                 Modifier.widthIn(min = 220.dp, max = 340.dp),
-                                label = { Text("Responsable") },
-                                supportingText = { Text(f.errores["responsable"] ?: "Se recuerda en este dispositivo.") },
-                                isError = f.errores["responsable"] != null,
-                                singleLine = true,
+                                error = f.errores["responsable"],
+                                ayuda = "Se recuerda en este dispositivo.",
                             )
-                            OutlinedTextField(f.cargo, estado::cargo, Modifier.widthIn(min = 220.dp, max = 340.dp), label = { Text("N.° de cargo o ingreso (opcional)") }, singleLine = true)
+                            CampoTexto(f.cargo, estado::cargo, "N.° de cargo o ingreso (opcional)", Modifier.widthIn(min = 220.dp, max = 340.dp), mono = true)
                         }
 
                         val etapas = exp?.let { VIAS[it.via]?.etapas }.orEmpty()
@@ -294,21 +294,19 @@ fun PantallaRegistrar(ruta: RutaRegistrar, alTerminar: (Id) -> Unit, alCancelar:
                                 Text(
                                     "Propuesta según el tipo (${f.propuestaDias} ${if (f.propuestaDias == 1) "día hábil" else "días hábiles"}). ",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = ExpeditaTema.colores.grafito,
                                 )
-                                TextButton(estado::quitarPropuesta) { Text("Quitar") }
+                                BotonTexto("Quitar", estado::quitarPropuesta)
                             }
                         }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            OutlinedTextField(
+                            CampoTexto(
                                 f.proxima,
                                 estado::proxima,
+                                "¿Qué sigue? (opcional)",
                                 Modifier.widthIn(min = 260.dp, max = 420.dp),
-                                label = { Text("¿Qué sigue? (opcional)") },
-                                placeholder = { Text("Ej.: Revisar CEJ") },
-                                singleLine = true,
-                                isError = f.errores["proxima"] != null,
-                                supportingText = f.errores["proxima"]?.let { { Text(it) } },
+                                placeholder = "Ej.: Revisar CEJ",
+                                error = f.errores["proxima"],
                             )
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 CampoFechaTexto(
@@ -321,7 +319,7 @@ fun PantallaRegistrar(ruta: RutaRegistrar, alTerminar: (Id) -> Unit, alCancelar:
                                     opcional = true,
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    for (n in listOf(5, 10, 15)) OutlinedButton({ estado.sumarHabiles(n) }) { Text("+$n hábiles") }
+                                    for (n in listOf(5, 10, 15)) BotonContorno("+$n hábiles", { estado.sumarHabiles(n) })
                                 }
                             }
                         }
@@ -330,12 +328,13 @@ fun PantallaRegistrar(ruta: RutaRegistrar, alTerminar: (Id) -> Unit, alCancelar:
                             "Al guardar, las próximas acciones abiertas de este expediente se marcan como cumplidas" +
                                 (if (ruta.notificacionId != null) " y la notificación queda atendida." else "."),
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = ExpeditaTema.colores.grafito,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                enabled = !f.guardando,
-                                onClick = {
+                            BotonPrimario(
+                                if (f.guardando) "Guardando…" else "Registrar acción",
+                                habilitado = !f.guardando,
+                                alPulsar = {
                                     scope.launch {
                                         val r = estado.enviar()
                                         r.onSuccess { id ->
@@ -346,8 +345,8 @@ fun PantallaRegistrar(ruta: RutaRegistrar, alTerminar: (Id) -> Unit, alCancelar:
                                         }
                                     }
                                 },
-                            ) { Text(if (f.guardando) "Guardando…" else "Registrar acción") }
-                            TextButton(alCancelar) { Text("Cancelar") }
+                            )
+                            BotonTexto("Cancelar", alCancelar)
                         }
                     }
                 }

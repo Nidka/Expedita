@@ -1,5 +1,6 @@
 package pe.expedita.ui.reportes
 
+import pe.expedita.ui.componentes.BotonTexto
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -54,7 +55,7 @@ fun Grafico(titulo: String, descripcion: String? = null, tabla: @Composable () -
             if (descripcion != null) Text(descripcion, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         contenido()
-        TextButton({ verTabla = !verTabla }) { Text(if (verTabla) "Ocultar la tabla" else "Ver como tabla") }
+        BotonTexto(if (verTabla) "Ocultar la tabla" else "Ver como tabla", { verTabla = !verTabla })
         if (verTabla) tabla()
     }
 }

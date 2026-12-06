@@ -1,5 +1,7 @@
 package pe.expedita.ui.cuenta
 
+import pe.expedita.ui.tema.ExpeditaTema
+import pe.expedita.ui.componentes.BotonPrimario
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -88,7 +90,7 @@ fun PantallaCuenta(recuperando: Boolean = false) {
                         "Crea tu nueva contraseña. Entraste con el enlace de recuperación; guárdala abajo para usarla desde ahora.",
                         Modifier.padding(bottom = 24.dp).widthIn(max = 560.dp),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        color = ExpeditaTema.colores.textoCuerpo,
                     )
                 }
                 Column(Modifier.widthIn(max = 560.dp)) {
@@ -102,7 +104,7 @@ fun PantallaCuenta(recuperando: Boolean = false) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             CampoTexto(nueva, { nueva = it }, "Nueva contraseña", clave = true, ayuda = "Al menos 10 caracteres. Mejor una frase que puedas recordar.")
                             CampoTexto(repetir, { repetir = it }, "Repite la contraseña", clave = true, error = error)
-                            Button(::guardar, enabled = !guardando) { Text(if (guardando) "Guardando…" else "Guardar contraseña") }
+                            BotonPrimario(if (guardando) "Guardando…" else "Guardar contraseña", ::guardar, habilitado = !guardando)
                         }
                     }
                 }

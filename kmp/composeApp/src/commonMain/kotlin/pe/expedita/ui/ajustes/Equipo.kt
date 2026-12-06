@@ -1,5 +1,8 @@
 package pe.expedita.ui.ajustes
 
+import pe.expedita.ui.componentes.BotonDestructivo
+import pe.expedita.ui.componentes.BotonPrimario
+import pe.expedita.ui.componentes.BotonTexto
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -83,18 +86,15 @@ internal fun PestanaEquipo() {
             descripcion = "Dejará de ver los expedientes de inmediato. Las acciones que registró se conservan. Puedes volver a invitarla cuando quieras.",
             alCerrar = { quitando = null },
             botones = {
-                TextButton({ quitando = null }) { Text("Cancelar") }
-                Button(
-                    {
+                BotonTexto("Cancelar", { quitando = null })
+                BotonDestructivo("Quitar acceso", {
                         accion {
                             c.equipo.quitarMiembro(q.id)
                             avisar("${q.nombre} ya no tiene acceso al estudio")
                             quitando = null
                             cargar()
                         }
-                    },
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                ) { Text("Quitar acceso") }
+                })
             },
         ) {}
     }
@@ -118,7 +118,7 @@ internal fun PestanaEquipo() {
                             Modifier.width(150.dp),
                             habilitado = !yo,
                         ) { r -> accion { c.equipo.cambiarRol(m.id, r); avisar("Rol actualizado"); cargar() } }
-                        if (!yo) TextButton({ quitando = m }) { Text("Quitar", color = MaterialTheme.colorScheme.error) }
+                        if (!yo) BotonDestructivo("Quitar", { quitando = m })
                     }
                     Separador()
                 }
@@ -136,8 +136,7 @@ internal fun PestanaEquipo() {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Button(
-                    {
+                BotonPrimario("Invitar", {
                         accion {
                             c.equipo.invitar(Invitacion(email = email.trim(), nombre = nombre.trim(), rol = rol))
                             avisar("Invitación guardada. ${email.trim()} entrará al estudio la primera vez que inicie sesión.")
@@ -145,15 +144,13 @@ internal fun PestanaEquipo() {
                             nombre = ""
                             cargar()
                         }
-                    },
-                    enabled = email.isNotBlank() && nombre.isNotBlank(),
-                ) { Text("Invitar") }
+                    }, habilitado = email.isNotBlank() && nombre.isNotBlank())
                 if (invs.isNotEmpty()) {
                     Separador()
                     for (i in invs) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text("${i.nombre} · ${i.email} · ${i.rol.valor}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 2)
-                            TextButton({ accion { c.equipo.quitarInvitacion(i.id); cargar() } }) { Text("Quitar") }
+                            BotonTexto("Quitar", { accion { c.equipo.quitarInvitacion(i.id); cargar() } })
                         }
                     }
                 }

@@ -14,29 +14,24 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.Button
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -44,50 +39,61 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
+import pe.expedita.application.Cambios
 import pe.expedita.application.ErrorDeNegocio
 import pe.expedita.application.casosuso.CambiosAccion
 import pe.expedita.application.casosuso.Campo
 import pe.expedita.application.casosuso.editarAccion
 import pe.expedita.domain.EstadoAudiencia
+import pe.expedita.domain.EstadoNotificacion
+import pe.expedita.domain.Notificacion
+import pe.expedita.domain.OrigenNotificacion
 import pe.expedita.domain.agenda.Pendiente
 import pe.expedita.domain.agenda.Severidad
 import pe.expedita.domain.agenda.TipoPendiente
 import pe.expedita.domain.agenda.calcularPendientes
 import pe.expedita.domain.agenda.colaRonda
-import pe.expedita.domain.shared.sumarDias
+import pe.expedita.domain.shared.diferenciaDias
 import pe.expedita.ui.Datos
-import pe.expedita.ui.LocalNavegar
-import pe.expedita.ui.ayuda.BotonAyuda
-import pe.expedita.ui.ayuda.TEXTO_PASO
-import pe.expedita.ui.componentes.Tarjeta
-import pe.expedita.ui.primerospasos.BarraProgreso
-import pe.expedita.ui.primerospasos.rememberGuia
 import pe.expedita.ui.LocalAnchoAmplio
 import pe.expedita.ui.LocalEstudio
+import pe.expedita.ui.LocalNavegar
 import pe.expedita.ui.LocalSnackbar
 import pe.expedita.ui.RutaAgenda
 import pe.expedita.ui.RutaBandeja
-import pe.expedita.ui.RutaRonda
-import pe.expedita.ui.RutaVisitas
-import pe.expedita.ui.componentes.Contador
-import pe.expedita.ui.componentes.LeyendaPunto
-import pe.expedita.ui.componentes.Semana
 import pe.expedita.ui.RutaExpedientes
 import pe.expedita.ui.RutaRegistrar
-import pe.expedita.ui.componentes.EstadoVacio
+import pe.expedita.ui.RutaRonda
+import pe.expedita.ui.RutaVisitas
+import pe.expedita.ui.ayuda.TEXTO_PASO
+import pe.expedita.ui.bandeja.DefinirPlazo
+import pe.expedita.ui.componentes.BotonContorno
+import pe.expedita.ui.componentes.BotonPrimario
+import pe.expedita.ui.componentes.BotonTexto
+import pe.expedita.ui.componentes.CapturaRapida
+import pe.expedita.ui.componentes.Contador
+import pe.expedita.ui.componentes.EncabezadoPagina
 import pe.expedita.ui.componentes.Fila
+import pe.expedita.ui.componentes.FilaPlazo
+import pe.expedita.ui.componentes.LeyendaPunto
 import pe.expedita.ui.componentes.Lista
 import pe.expedita.ui.componentes.Michi
+import pe.expedita.ui.componentes.Mono
 import pe.expedita.ui.componentes.Pagina
 import pe.expedita.ui.componentes.Pose
 import pe.expedita.ui.componentes.Seccion
-import pe.expedita.ui.componentes.Vence
+import pe.expedita.ui.componentes.Semana
+import pe.expedita.ui.componentes.Separador
+import pe.expedita.ui.componentes.Tarjeta
+import pe.expedita.ui.componentes.TipoPlazo
 import pe.expedita.ui.etiquetaExp
 import pe.expedita.ui.fecha
 import pe.expedita.ui.fechaCorta
 import pe.expedita.ui.fechaLarga
 import pe.expedita.ui.fechaMuyCorta
 import pe.expedita.ui.plural
+import pe.expedita.ui.primerospasos.BarraProgreso
+import pe.expedita.ui.primerospasos.rememberGuia
 import pe.expedita.ui.tema.ExpeditaTema
 import pe.expedita.ui.tema.Iconos
 
@@ -107,7 +113,56 @@ private fun saludo(): String {
 
 private fun esSeguimiento(p: Pendiente) = p.tipo == TipoPendiente.ABANDONO || p.tipo == TipoPendiente.SIN_MOVIMIENTO
 
-private class Estado(val pose: Pose, val texto: String)
+private fun cantidadEnPalabras(n: Int): String = when (n) {
+    1 -> "Una cosa"
+    2 -> "Dos cosas"
+    3 -> "Tres cosas"
+    4 -> "Cuatro cosas"
+    5 -> "Cinco cosas"
+    6 -> "Seis cosas"
+    7 -> "Siete cosas"
+    8 -> "Ocho cosas"
+    9 -> "Nueve cosas"
+    else -> "$n cosas"
+}
+
+/** Resumen en una frase, calculado con los pendientes de hoy. */
+private fun resumen(cargando: Boolean, vencidos: Int, hoy: Int, otros: Int): String = when {
+    cargando -> "Revisando tus expedientes…"
+    vencidos + hoy == 0 && otros == 0 -> "Todo al día."
+    vencidos + hoy == 0 -> "Nada urgente hoy. Lo demás está en orden."
+    else -> {
+        val n = vencidos + hoy
+        val base = "${cantidadEnPalabras(n)} que atender hoy."
+        val venc = when {
+            vencidos == 0 -> ""
+            vencidos == n && n == 1 -> " Ya venció."
+            vencidos == n -> " Ya vencieron."
+            vencidos == 1 -> " Una ya venció."
+            else -> " $vencidos ya vencieron."
+        }
+        "$base$venc Lo demás está en orden."
+    }
+}
+
+/** Estado de plazo (tipo y frase) de un pendiente. */
+private fun estadoDe(p: Pendiente, d: Datos): Pair<TipoPlazo, String> {
+    val f = p.fecha ?: return TipoPlazo.PROXIMO to tipoTexto(p.tipo)
+    val conPlazo = p.tipo == TipoPendiente.NOTIFICACION || p.tipo == TipoPendiente.PROXIMA
+    val naturales = diferenciaDias(d.hoy, f)
+    return when {
+        naturales < 0 -> TipoPlazo.VENCIDO to when {
+            naturales == -1 -> "Vencido ayer"
+            else -> "Vencido hace ${-naturales} días"
+        }
+        naturales == 0 -> TipoPlazo.HOY to (if (conPlazo) "Vence hoy" else "Hoy · ${tipoTexto(p.tipo)}")
+        conPlazo -> {
+            val h = d.calendario.habilesEntre(d.hoy, f)
+            TipoPlazo.PROXIMO to "${fechaCorta(f)} · faltan ${plural(h, "día hábil", "días hábiles")}"
+        }
+        else -> TipoPlazo.PROXIMO to "${fechaCorta(f)} · ${tipoTexto(p.tipo)}"
+    }
+}
 
 /** «Hoy»: qué toca hoy, con los pendientes calculados por el dominio (agenda/QueTocaHoy). */
 @Composable
@@ -118,9 +173,11 @@ fun PantallaHoy(alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (Ru
 
     val resultado = remember(d) { calcularPendientes(d.snapshot, d.contexto) }
     val pendientes = resultado.pendientes
-    val vencidos = pendientes.filter { !esSeguimiento(it) && it.severidad == Severidad.VENCIDO }
-    val semana = pendientes.filter { !esSeguimiento(it) && it.severidad != Severidad.VENCIDO }
     val seguimiento = pendientes.filter(::esSeguimiento)
+    val activos = pendientes.filter { !esSeguimiento(it) }
+    val vencidos = activos.filter { it.severidad == Severidad.VENCIDO }
+    val ahora = activos.filter { it.severidad == Severidad.VENCIDO || it.fecha == d.hoy }
+    val proximos = activos.filter { it !in ahora }
     val ultimas = remember(d.acciones) {
         d.acciones.sortedWith(compareByDescending<pe.expedita.domain.Accion> { it.fecha }.thenByDescending { it.creadoEn }).take(5)
     }
@@ -128,76 +185,62 @@ fun PantallaHoy(alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (Ru
         d.audiencias.filter { it.estado == EstadoAudiencia.PROGRAMADA && it.fecha >= d.hoy }
             .sortedWith(compareBy({ it.fecha }, { it.hora ?: "" })).take(5)
     }
-    val porRevisar = remember(d.expedientes, d.hoy) { colaRonda(d.expedientes, d.hoy, 7).size }
-    val urgentes = semana.count { it.severidad == Severidad.URGENTE }
-    val estado = when {
-        d.cargando -> Estado(Pose.CORRIENDO, "Revisando expedientes…")
-        vencidos.isNotEmpty() -> Estado(Pose.ENOJADO, "Tienes ${plural(vencidos.size, "asunto vencido", "asuntos vencidos")}. Empieza por ahí.")
-        urgentes > 0 -> Estado(Pose.ALERTA, "Nada vencido, pero ${plural(urgentes, "asunto vence", "asuntos vencen")} en 3 días hábiles o menos.")
-        semana.isNotEmpty() -> Estado(Pose.SALUDANDO, "Nada vencido. ${plural(semana.size, "asunto vence", "asuntos vencen")} esta semana.")
-        else -> Estado(Pose.DURMIENDO, "Todo al día. Michi aprovecha para dormir.")
+    val nuevas = remember(d.notificaciones) {
+        d.notificaciones
+            .filter { it.estado == EstadoNotificacion.PENDIENTE && (it.origen == OrigenNotificacion.GMAIL || it.vencimiento == null) }
+            .sortedByDescending { it.creadoEn }.take(3)
     }
+    val porRevisar = remember(d.expedientes, d.hoy) { colaRonda(d.expedientes, d.hoy, 7).size }
+    var definiendo by remember { mutableStateOf<Notificacion?>(null) }
+
+    val nombre = d.sesion.miembro.nombre.substringBefore(' ')
+    val titulo = if (nombre.isBlank()) "${saludo()}." else "${saludo()}, $nombre."
+    val vacio = !d.cargando && ahora.isEmpty() && proximos.isEmpty() && seguimiento.isEmpty()
 
     LazyColumn(Modifier.fillMaxWidth()) {
         item {
             Pagina {
-                Column(verticalArrangement = Arrangement.spacedBy(28.dp), modifier = Modifier.padding(bottom = 32.dp)) {
-                    Encabezado(d, estado, amplio)
-                    TarjetaGuia(alNavegar = LocalNavegar.current)
-                    Resumen(resultado.indicadores.notificacionesPendientes, resultado.indicadores.plazosVencidos, resultado.indicadores.plazosPorVencer, resultado.indicadores.sinMovimiento, porRevisar, d.cargando, alIr)
-                    Seccion(
-                        "Próximos 7 días",
-                        accion = {
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                LeyendaPunto(ExpeditaTema.colores.ocre, "Plazos"); LeyendaPunto(ExpeditaTema.colores.azulPj, "Audiencias"); LeyendaPunto(ExpeditaTema.colores.exito, "Visitas")
-                            }
-                        },
-                    ) { Semana(d, { alIr(RutaAgenda()) }) }
+                Column(verticalArrangement = Arrangement.spacedBy(24.dp), modifier = Modifier.padding(bottom = 32.dp)) {
+                    EncabezadoPagina(
+                        titulo,
+                        resumen(d.cargando, vencidos.size, ahora.size - vencidos.size, proximos.size + seguimiento.size),
+                        acciones = { BotonPrimario("Registrar acción", { alRegistrar(RutaRegistrar()) }, icono = Iconos.Registrar) },
+                        ayuda = "hoy",
+                        fecha = fechaLarga(d.hoy),
+                    )
+                    CapturaRapida({ alRegistrar(RutaRegistrar()) })
                     if (amplio) {
                         Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(32.dp)) {
-                                ColumnaPrincipal(d, vencidos, semana, seguimiento, alAbrir, alIr, alRegistrar)
+                                ColumnaPrincipal(d, ahora, proximos, seguimiento, vacio, alAbrir, alIr, alRegistrar)
                             }
                             Column(Modifier.width(340.dp), verticalArrangement = Arrangement.spacedBy(32.dp)) {
-                                ColumnaLateral(d, audiencias, ultimas, alAbrir, alIr)
+                                ColumnaLateral(d, nuevas, audiencias, ultimas, alAbrir, alIr, alRegistrar) { definiendo = it }
                             }
                         }
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
-                            ColumnaPrincipal(d, vencidos, semana, seguimiento, alAbrir, alIr, alRegistrar)
-                            ColumnaLateral(d, audiencias, ultimas, alAbrir, alIr)
+                            ColumnaPrincipal(d, ahora, proximos, seguimiento, vacio, alAbrir, alIr, alRegistrar)
+                            ColumnaLateral(d, nuevas, audiencias, ultimas, alAbrir, alIr, alRegistrar) { definiendo = it }
                         }
                     }
+                    if (!d.cargando) {
+                        val i = resultado.indicadores
+                        Resumen(i.notificacionesPendientes, i.plazosVencidos, i.plazosPorVencer, i.sinMovimiento, porRevisar, alIr)
+                    }
+                    TarjetaGuia(alNavegar = LocalNavegar.current)
                 }
             }
         }
     }
-}
-
-@Composable
-private fun Encabezado(d: Datos, estado: Estado, amplio: Boolean) {
-    Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                "${saludo()}, ${d.sesion.miembro.nombre.substringBefore(' ')}",
-                style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
-            )
-            Text(
-                "${fechaLarga(d.hoy)}. ${estado.texto}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            BotonAyuda("hoy", LocalNavegar.current)
-        }
-        Michi(estado.pose, Modifier.size(if (amplio) 120.dp else 72.dp))
-    }
+    definiendo?.let { DefinirPlazo(it, alCerrar = { definiendo = null }) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Resumen(notificaciones: Int, vencidos: Int, porVencer: Int, sinMov: Int, porRevisar: Int, cargando: Boolean, alIr: (Any) -> Unit) {
-    if (cargando) return
+private fun Resumen(notificaciones: Int, vencidos: Int, porVencer: Int, sinMov: Int, porRevisar: Int, alIr: (Any) -> Unit) {
     class Dato(val etiqueta: String, val valor: Int, val destino: Any?, val rojo: Boolean = false, val ambar: Boolean = false)
+    val x = ExpeditaTema.colores
     val datos = listOf(
         Dato("notificaciones pendientes", notificaciones, RutaBandeja(), ambar = true),
         Dato("plazos vencidos", vencidos, RutaAgenda(), rojo = true),
@@ -213,11 +256,8 @@ private fun Resumen(notificaciones: Int, vencidos: Int, porVencer: Int, sinMov: 
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.Bottom,
             ) {
-                Contador(
-                    v.valor,
-                    color = if (v.rojo) MaterialTheme.colorScheme.error else if (v.ambar) ExpeditaTema.colores.advertenciaTexto else MaterialTheme.colorScheme.onSurface,
-                )
-                Text(v.etiqueta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Contador(v.valor, color = if (v.rojo) x.lacre else if (v.ambar) x.ambarTexto else MaterialTheme.colorScheme.onSurface)
+                Text(v.etiqueta, style = MaterialTheme.typography.bodyMedium, color = x.grafito)
             }
         }
     }
@@ -226,82 +266,102 @@ private fun Resumen(notificaciones: Int, vencidos: Int, porVencer: Int, sinMov: 
 @Composable
 private fun ColumnaPrincipal(
     d: Datos,
-    vencidos: List<Pendiente>,
-    semana: List<Pendiente>,
+    ahora: List<Pendiente>,
+    proximos: List<Pendiente>,
     seguimiento: List<Pendiente>,
+    vacio: Boolean,
     alAbrir: (String) -> Unit,
     alIr: (Any) -> Unit,
     alRegistrar: (RutaRegistrar) -> Unit,
 ) {
-    when {
-        d.cargando -> Text("Cargando…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        vencidos.isEmpty() && semana.isEmpty() && seguimiento.isEmpty() ->
-            EstadoVacio("Nada pendiente hoy", Pose.FELIZ, texto = "Todos los plazos están al día.")
-        else -> {
-            Bloque("Vencidos", vencidos, d, alAbrir, alRegistrar, alIr = alIr)
-            Bloque("Por vencer", semana, d, alAbrir, alRegistrar, alIr = alIr)
-            Bloque("Seguimiento", seguimiento, d, alAbrir, alRegistrar, max = 6, alIr = alIr, accion = { TextButton({ alIr(RutaVisitas) }) { Text("Planificar visitas") } })
+    val x = ExpeditaTema.colores
+    if (d.cargando) {
+        Text("Cargando…", color = x.grafito)
+        return
+    }
+    if (ahora.isNotEmpty()) {
+        Seccion("Atender ahora", cantidad = ahora.size) {
+            ListaPlazos { for (p in ahora) FilaPendiente(p, d, alAbrir, alIr, alRegistrar) }
+        }
+    }
+    Seccion(
+        "Esta semana",
+        accion = {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LeyendaPunto(x.ambarPunto, "Plazos"); LeyendaPunto(x.sello, "Audiencias"); LeyendaPunto(x.musgo, "Visitas")
+            }
+        },
+    ) {
+        Semana(d, { alIr(RutaAgenda()) })
+        if (proximos.isNotEmpty()) ListaPlazos { for (p in proximos) FilaPendiente(p, d, alAbrir, alIr, alRegistrar) }
+    }
+    if (vacio) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Michi(Pose.FELIZ, Modifier.size(96.dp))
+            Text("Todo en orden.", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+            Text("No tienes plazos pendientes. Michi aprovecha para dormir.", style = MaterialTheme.typography.bodyMedium, color = x.grafito, textAlign = TextAlign.Center)
+        }
+    }
+    if (seguimiento.isNotEmpty()) {
+        val max = 6
+        Seccion("Seguimiento", cantidad = seguimiento.size, accion = { BotonTexto("Planificar visitas", { alIr(RutaVisitas) }) }) {
+            Lista { for (p in seguimiento.take(max)) FilaSeguimiento(p, alAbrir, alIr) }
+            if (seguimiento.size > max) {
+                Text(
+                    "y ${plural(seguimiento.size - max, "expediente más", "expedientes más")}.",
+                    Modifier.padding(horizontal = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = x.grafito,
+                )
+            }
         }
     }
 }
 
+/** En escritorio, las filas de plazo se agrupan en una lista con borde; en celular cada una es su tarjeta. */
 @Composable
-private fun Bloque(titulo: String, items: List<Pendiente>, d: Datos, alAbrir: (String) -> Unit, alRegistrar: (RutaRegistrar) -> Unit, max: Int? = null, alIr: (Any) -> Unit, accion: @Composable (() -> Unit)? = null) {
-    if (items.isEmpty()) return
-    val visibles = if (max != null) items.take(max) else items
-    Seccion(titulo, cantidad = items.size, accion = accion) {
-        Lista { for (p in visibles) FilaPendiente(p, d, alAbrir, alIr, alRegistrar) }
-        if (max != null && items.size > max) {
-            Text(
-                "y ${plural(items.size - max, "expediente más", "expedientes más")}.",
-                Modifier.padding(horizontal = 4.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
+private fun ListaPlazos(contenido: @Composable () -> Unit) {
+    if (LocalAnchoAmplio.current) Lista { contenido() }
+    else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { contenido() }
+}
+
+@Composable
+private fun FilaSeguimiento(p: Pendiente, alAbrir: (String) -> Unit, alIr: (Any) -> Unit) {
+    Fila(
+        titulo = p.titulo,
+        estado = p.severidad,
+        subtitulo = p.detalle,
+        alPulsar = p.expedienteId?.let { id -> { alAbrir(id) } } ?: { alIr(RutaAgenda()) },
+    )
 }
 
 @Composable
 private fun FilaPendiente(p: Pendiente, d: Datos, alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (RutaRegistrar) -> Unit) {
+    val (tipo, texto) = estadoDe(p, d)
     val conPlazo = (p.tipo == TipoPendiente.NOTIFICACION || p.tipo == TipoPendiente.PROXIMA) && p.fecha != null
-    val idClave = p.clave.drop(2)
-    Fila(
+    val exp = p.expedienteId?.let { d.expPorId[it] }
+    val abrir: () -> Unit = p.expedienteId?.let { id -> { alAbrir(id) } }
+        ?: { alIr(if (p.tipo == TipoPendiente.VISITA) RutaVisitas else RutaAgenda()) }
+    FilaPlazo(
+        tipo = tipo,
+        textoEstado = texto,
         titulo = p.titulo,
-        estado = p.severidad,
-        subtitulo = if (conPlazo || p.fecha == null) "${tipoTexto(p.tipo)} · ${p.detalle}" else p.detalle,
-        fin = {
-            val f = p.fecha
-            if (conPlazo && f != null) {
-                Vence(f, d.hoy, d.calendario.habilesEntre(d.hoy, f))
-            } else if (f != null) {
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(fechaCorta(f), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
-                    Text(tipoTexto(p.tipo), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        },
-        rapidas = {
+        expediente = exp?.let { etiquetaExp(it) },
+        juzgado = if (exp != null || !conPlazo) (if (exp != null) tipoTexto(p.tipo) else "${tipoTexto(p.tipo)} · ${p.detalle}") else p.detalle,
+        alPulsar = abrir,
+        acciones = {
+            val anchas = !LocalAnchoAmplio.current
             when {
-                p.tipo == TipoPendiente.PROXIMA && p.fecha != null -> RapidasProxima(idClave, p.fecha!!, d)
-                p.tipo == TipoPendiente.NOTIFICACION -> IconButton({ alRegistrar(RutaRegistrar(notificacionId = idClave)) }) {
-                    Icon(Iconos.Registrar, contentDescription = "Registrar la acción que la atiende")
-                }
+                p.tipo == TipoPendiente.PROXIMA && p.fecha != null -> AccionesProxima(p.clave.drop(2), p.fecha!!, d, anchas)
+                p.tipo == TipoPendiente.NOTIFICACION -> AccionesNotificacion(p.clave.drop(2), d, anchas) { alRegistrar(RutaRegistrar(notificacionId = p.clave.drop(2))) }
+                else -> BotonContorno("Abrir", abrir, if (anchas) Modifier.fillMaxWidth() else Modifier)
             }
         },
-        alPulsar = p.expedienteId?.let { id -> { alAbrir(id) } }
-            ?: { alIr(if (p.tipo == TipoPendiente.VISITA) RutaVisitas else RutaAgenda()) },
     )
 }
 
-/** Hecho y posponer para una próxima acción, sin abrir formularios. */
-@Composable
-private fun RapidasProxima(accionId: String, fecha: LocalDate, d: Datos) {
-    val c = LocalEstudio.current.c
-    val snackbar = LocalSnackbar.current
-    val scope = rememberCoroutineScope()
-    var menu by remember { mutableStateOf(false) }
-
+/** Avisos con «Deshacer» y manejo de errores, compartidos por las acciones rápidas. */
+private class Avisos(val snackbar: androidx.compose.material3.SnackbarHostState, val scope: kotlinx.coroutines.CoroutineScope) {
     fun avisar(mensaje: String, deshacer: (suspend () -> Unit)? = null) {
         scope.launch {
             val r = snackbar.showSnackbar(mensaje, actionLabel = if (deshacer != null) "Deshacer" else null, duration = SnackbarDuration.Long)
@@ -315,49 +375,119 @@ private fun RapidasProxima(accionId: String, fecha: LocalDate, d: Datos) {
             catch (e: Exception) { snackbar.showSnackbar(e.message ?: "No se pudo guardar.") }
         }
     }
+}
 
-    IconButton({
-        intentar {
-            editarAccion(c, accionId, CambiosAccion(proximaCumplida = true))
-            avisar("Marcada como hecha") { editarAccion(c, accionId, CambiosAccion(proximaCumplida = false)) }
-        }
-    }) { Icon(Iconos.Check, contentDescription = "Marcar como hecha") }
-    Box {
-        IconButton({ menu = true }) { Icon(Iconos.Posponer, contentDescription = "Posponer") }
-        DropdownMenu(menu, { menu = false }) {
-            for (n in listOf(1, 3, 5, 10)) {
-                DropdownMenuItem(
-                    text = { Text(if (n == 1) "1 día hábil" else "$n días hábiles") },
-                    onClick = {
-                        menu = false
-                        // Se pospone desde hoy si ya venció; si no, desde su fecha
-                        val nueva = d.calendario.sumarHabiles(if (fecha < d.hoy) d.hoy else fecha, n)
-                        intentar {
-                            editarAccion(c, accionId, CambiosAccion(proximaFecha = Campo(nueva)))
-                            avisar("Pospuesta al ${fechaCorta(nueva)}") { editarAccion(c, accionId, CambiosAccion(proximaFecha = Campo(fecha))) }
-                        }
-                    },
-                )
+/** Hecho y posponer para una próxima acción, sin abrir formularios. */
+@Composable
+private fun AccionesProxima(accionId: String, fecha: LocalDate, d: Datos, anchas: Boolean) {
+    val c = LocalEstudio.current.c
+    val avisos = Avisos(LocalSnackbar.current, rememberCoroutineScope())
+    var menu by remember { mutableStateOf(false) }
+
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = if (anchas) Modifier.fillMaxWidth() else Modifier) {
+        BotonContorno(
+            "Hecho",
+            {
+                avisos.intentar {
+                    editarAccion(c, accionId, CambiosAccion(proximaCumplida = true))
+                    avisos.avisar("Marcada como hecha") { editarAccion(c, accionId, CambiosAccion(proximaCumplida = false)) }
+                }
+            },
+            if (anchas) Modifier.weight(1f) else Modifier,
+            icono = Iconos.Check,
+        )
+        Box(if (anchas) Modifier.weight(1f) else Modifier) {
+            BotonContorno("Posponer", { menu = true }, if (anchas) Modifier.fillMaxWidth() else Modifier)
+            DropdownMenu(menu, { menu = false }) {
+                for (n in listOf(1, 3, 5, 10)) {
+                    DropdownMenuItem(
+                        text = { Text(if (n == 1) "1 día hábil" else "$n días hábiles") },
+                        onClick = {
+                            menu = false
+                            // Se pospone desde hoy si ya venció; si no, desde su fecha
+                            val nueva = d.calendario.sumarHabiles(if (fecha < d.hoy) d.hoy else fecha, n)
+                            avisos.intentar {
+                                editarAccion(c, accionId, CambiosAccion(proximaFecha = Campo(nueva)))
+                                avisos.avisar("Pospuesta al ${fechaCorta(nueva)}") { editarAccion(c, accionId, CambiosAccion(proximaFecha = Campo(fecha))) }
+                            }
+                        },
+                    )
+                }
             }
         }
+    }
+}
+
+/** Notificación pendiente: marcarla atendida (con deshacer) o registrar la acción que la atiende. */
+@Composable
+private fun AccionesNotificacion(id: String, d: Datos, anchas: Boolean, alRegistrar: () -> Unit) {
+    val c = LocalEstudio.current.c
+    val avisos = Avisos(LocalSnackbar.current, rememberCoroutineScope())
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = if (anchas) Modifier.fillMaxWidth() else Modifier) {
+        BotonContorno(
+            "Hecho",
+            {
+                avisos.intentar {
+                    c.notificaciones.actualizar(id, Cambios<Notificacion>().fijar("estado", "atendida").fijar("atendida_en", d.hoy))
+                    avisos.avisar("Marcada como atendida") {
+                        c.notificaciones.actualizar(id, Cambios<Notificacion>().fijar("estado", "pendiente").fijar("atendida_en", null as LocalDate?))
+                    }
+                }
+            },
+            if (anchas) Modifier.weight(1f) else Modifier,
+            icono = Iconos.Check,
+        )
+        BotonContorno("Registrar acción", alRegistrar, if (anchas) Modifier.weight(1f) else Modifier)
     }
 }
 
 @Composable
 private fun ColumnaLateral(
     d: Datos,
+    nuevas: List<Notificacion>,
     audiencias: List<pe.expedita.domain.Audiencia>,
     ultimas: List<pe.expedita.domain.Accion>,
     alAbrir: (String) -> Unit,
     alIr: (Any) -> Unit,
+    alRegistrar: (RutaRegistrar) -> Unit,
+    alDefinir: (Notificacion) -> Unit,
 ) {
+    val x = ExpeditaTema.colores
+    Seccion(
+        "Nuevo en el SINOE",
+        cantidad = nuevas.size.takeIf { it > 0 },
+        accion = { BotonTexto("Ver todas", { alIr(RutaBandeja()) }) },
+    ) {
+        if (nuevas.isEmpty()) {
+            Text("Nada nuevo por revisar.", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall, color = x.grafito)
+        } else {
+            Lista {
+                for (n in nuevas) {
+                    val exp = n.expedienteId?.let { d.expPorId[it] }
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(n.asunto.ifEmpty { "Notificación" }, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (exp != null) Mono(etiquetaExp(exp), color = x.grafito) else Mono(n.numero, color = x.grafito)
+                            Text("· ${fecha(n.recibido)}", style = MaterialTheme.typography.bodySmall, color = x.grafito, maxLines = 1)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (n.vencimiento == null) BotonContorno("Definir plazo", { alDefinir(n) })
+                            BotonContorno("Registrar acción", { alRegistrar(RutaRegistrar(notificacionId = n.id)) })
+                        }
+                    }
+                    Separador()
+                }
+            }
+        }
+        BotonTexto("Nueva notificación", { alIr(RutaBandeja(nueva = true)) })
+    }
     Seccion(
         "Audiencias",
         cantidad = audiencias.size.takeIf { it > 0 },
-        accion = { TextButton({ alIr(RutaAgenda()) }) { Text("Ver agenda") } },
+        accion = { BotonTexto("Ver agenda", { alIr(RutaAgenda()) }) },
     ) {
         if (audiencias.isEmpty()) {
-            Text("Sin audiencias programadas.", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Sin audiencias programadas.", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall, color = x.grafito)
         } else {
             Lista {
                 for (a in audiencias) {
@@ -367,38 +497,38 @@ private fun ColumnaLateral(
                     ) {
                         Column(Modifier.width(68.dp)) {
                             Text(fechaMuyCorta(a.fecha), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
-                            Text(a.hora ?: "Sin hora", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(a.hora ?: "Sin hora", style = ExpeditaTema.mono.copy(color = x.grafito, fontSize = MaterialTheme.typography.labelSmall.fontSize))
                         }
                         Column(Modifier.weight(1f)) {
                             Text(a.tipo.texto, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
                                 "${etiquetaExp(d.expPorId[a.expedienteId])} · ${a.modalidad.valor}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = x.grafito,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
-                    pe.expedita.ui.componentes.Separador()
+                    Separador()
                 }
             }
         }
     }
     Seccion("Últimas acciones") {
         if (ultimas.isEmpty()) {
-            Text("Aún no hay acciones registradas.", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Aún no hay acciones registradas.", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall, color = x.grafito)
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(horizontal = 4.dp)) {
                 for (a in ultimas) {
                     Row(Modifier.clickable { alAbrir(a.expedienteId) }, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(Modifier.padding(top = 6.dp).size(10.dp).clip(CircleShape).background(ExpeditaTema.colores.ocre))
+                        Box(Modifier.padding(top = 6.dp).size(8.dp).clip(CircleShape).background(x.sello))
                         Column {
                             Text(a.tipo.texto, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
                             Text(
                                 "${fecha(a.fecha)} · ${a.responsable} · ${etiquetaExp(d.expPorId[a.expedienteId])}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = x.grafito,
                             )
                         }
                     }
@@ -406,7 +536,6 @@ private fun ColumnaLateral(
             }
         }
     }
-    OutlinedButton({ alIr(RutaBandeja(nueva = true)) }, Modifier.fillMaxWidth()) { Text("Nueva notificación") }
 }
 
 /** Tarjeta de primeros pasos (Inicio.tsx): se muestra mientras la guía no esté completa ni oculta. */
@@ -421,11 +550,11 @@ private fun TarjetaGuia(alNavegar: (String) -> Unit) {
             Text("Primeros pasos · ${g.hechos} de ${g.total}", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
             BarraProgreso(g.hechos, g.total)
             if (texto != null) {
-                Text("Siguiente: ${texto.titulo}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Siguiente: ${texto.titulo}", style = MaterialTheme.typography.bodyMedium, color = ExpeditaTema.colores.grafito)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button({ alNavegar("/primeros-pasos") }) { Text("Continuar") }
-                TextButton({ g.ocultar(true) }) { Text("Ocultar") }
+                BotonContorno("Continuar", { alNavegar("/primeros-pasos") })
+                BotonTexto("Ocultar", { g.ocultar(true) })
             }
         }
     }

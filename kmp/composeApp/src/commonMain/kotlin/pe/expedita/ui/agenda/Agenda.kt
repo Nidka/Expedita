@@ -17,10 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
@@ -34,8 +32,11 @@ import pe.expedita.ui.plataforma.guardarArchivo
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import pe.expedita.ui.componentes.BotonContorno
+import pe.expedita.ui.componentes.BotonPrimario
+import pe.expedita.ui.componentes.BotonTexto
+import pe.expedita.ui.componentes.Mono
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -187,7 +188,7 @@ fun PantallaAgenda(alAbrir: (String) -> Unit, suscribirAlInicio: Boolean = false
                                     DropdownMenuItem(text = { Text("Descargar archivo .ics") }, onClick = { menu = false; exportar() })
                                 }
                             }
-                            Button({ programar(null) }) { Text("Programar audiencia") }
+                            BotonPrimario("Programar audiencia", { programar(null) })
                         },
                         ayuda = "agenda",
                     )
@@ -204,16 +205,19 @@ fun PantallaAgenda(alAbrir: (String) -> Unit, suscribirAlInicio: Boolean = false
                                                 "${fecha(a.fecha)}${a.hora?.let { " · $it" } ?: ""} — Audiencia de ${a.tipo.texto.lowercase()}",
                                                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                                             )
-                                            Text(
-                                                "${etiquetaExp(d.expPorId[a.expedienteId])} · ${a.modalidad.valor} · ${a.estado.valor}${a.lugar?.let { " · $it" } ?: ""}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Mono(etiquetaExp(d.expPorId[a.expedienteId]), color = ExpeditaTema.colores.grafito)
+                                                Text(
+                                                    " · ${a.modalidad.valor} · ${a.estado.valor}${a.lugar?.let { " · $it" } ?: ""}",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = ExpeditaTema.colores.grafito,
+                                                )
+                                            }
                                         }
                                         items.firstOrNull { it.uid == "a-${a.id}" }?.let { ev ->
-                                            TextButton({ uri.openUri(enlaceGoogleCalendar(ev.aEvento())) }) { Text("Google Calendar") }
+                                            BotonTexto("Google Calendar", { uri.openUri(enlaceGoogleCalendar(ev.aEvento())) })
                                         }
-                                        TextButton({ editando = a }) { Text("Editar") }
+                                        BotonTexto("Editar", { editando = a })
                                     }
                                     Separador()
                                 }
@@ -242,16 +246,16 @@ private fun Calendario(d: Datos, items: List<ItemDia>, primero: LocalDate, estad
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(mes(primero), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold))
             IconButton({ estado.mover(-1) }) { Icon(Iconos.Izquierda, contentDescription = "Mes anterior") }
-            OutlinedButton({ estado.hoy() }) { Text("Hoy") }
+            BotonContorno("Hoy", { estado.hoy() })
             IconButton({ estado.mover(1) }) { Icon(Iconos.Derecha, contentDescription = "Mes siguiente") }
         }
         if (amplio) {
             Row(Modifier.fillMaxWidth()) {
                 for (n in listOf("Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom")) {
-                    Text(n, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    Text(n, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = ExpeditaTema.colores.grafito, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).border(BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), RoundedCornerShape(8.dp))) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).border(BorderStroke(1.dp, ExpeditaTema.colores.linea), RoundedCornerShape(8.dp))) {
                 for (semana in dias.chunked(7)) {
                     Row(Modifier.fillMaxWidth()) {
                         for (f in semana) Celda(d, f, f.month == primero.month, porDia[f].orEmpty(), alAbrir, Modifier.weight(1f))
@@ -260,7 +264,7 @@ private fun Calendario(d: Datos, items: List<ItemDia>, primero: LocalDate, estad
             }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (delMes.isEmpty()) Text("Sin eventos este mes.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (delMes.isEmpty()) Text("Sin eventos este mes.", style = MaterialTheme.typography.bodyMedium, color = ExpeditaTema.colores.grafito)
                 for (f in delMes) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row {
@@ -270,7 +274,7 @@ private fun Calendario(d: Datos, items: List<ItemDia>, primero: LocalDate, estad
                                 color = if (f == d.hoy) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                             )
                             d.calendario.motivoInhabil(f)?.let {
-                                Text("  ($it)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("  ($it)", style = MaterialTheme.typography.labelSmall, color = ExpeditaTema.colores.grafito)
                             }
                         }
                         for (i in porDia[f].orEmpty()) EventoChip(i, alAbrir, Modifier.fillMaxWidth(), compacto = false)
@@ -303,7 +307,7 @@ private fun Celda(d: Datos, f: LocalDate, delMes: Boolean, lista: List<ItemDia>,
         else -> Color.Transparent
     }
     Column(
-        modifier.heightIn(min = 96.dp).background(fondo).border(0.5.dp, MaterialTheme.colorScheme.outlineVariant).padding(6.dp),
+        modifier.heightIn(min = 96.dp).background(fondo).border(0.5.dp, ExpeditaTema.colores.linea).padding(6.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -314,13 +318,13 @@ private fun Celda(d: Datos, f: LocalDate, delMes: Boolean, lista: List<ItemDia>,
                 Text(
                     f.day.toString(),
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (f == d.hoy) MaterialTheme.colorScheme.onPrimary else if (delMes) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (f == d.hoy) MaterialTheme.colorScheme.onPrimary else if (delMes) MaterialTheme.colorScheme.onSurface else ExpeditaTema.colores.grafito,
                 )
             }
-            if (motivo != null) Text(motivo, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (motivo != null) Text(motivo, style = MaterialTheme.typography.labelSmall, color = ExpeditaTema.colores.grafito, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         for (i in lista.take(3)) EventoChip(i, alAbrir, Modifier.fillMaxWidth(), compacto = true)
-        if (lista.size > 3) Text("+${lista.size - 3} más", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (lista.size > 3) Text("+${lista.size - 3} más", style = MaterialTheme.typography.labelSmall, color = ExpeditaTema.colores.grafito)
     }
 }
 

@@ -1,6 +1,20 @@
 package pe.expedita.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import pe.expedita.ui.tema.ExpeditaTema
+import pe.expedita.ui.tema.LogotipoExpedita
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -266,86 +280,26 @@ fun Shell(estudio: EstudioEnVivo) {
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
                 snackbarHost = { SnackbarHost(snackbar) },
-                bottomBar = {
-                    if (!amplio) {
-                        NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                            for (d in destinos.filter { it.pestana }) {
-                                NavigationBarItem(
-                                    selected = actual.esDe(d.ruta),
-                                    onClick = { ir(d.ruta) },
-                                    icon = { IconoDestino(d, pendientes) },
-                                    label = { Text(d.corto, maxLines = 1) },
-                                )
-                            }
-                        }
-                    }
-                },
+                bottomBar = { if (!amplio) BarraInferior(destinos.filter { it.pestana }, actual, pendientes, ::ir) },
             ) { relleno ->
                 Row(Modifier.fillMaxSize().padding(relleno)) {
                     if (amplio) {
-                        NavigationRail(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            modifier = Modifier.fillMaxHeight(),
-                            header = {
-                                Column(
-                                    Modifier.padding(vertical = 16.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Michi(Pose.SENTADO, Modifier.size(40.dp))
-                                    Text("Expedita", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-                                }
-                            },
-                        ) {
-                            Column(
-                                Modifier.fillMaxHeight().verticalScroll(rememberScrollState()),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                NavigationRailItem(
-                                    selected = false,
-                                    onClick = { buscando = true },
-                                    icon = { Icon(Iconos.Buscar, contentDescription = null) },
-                                    label = { Text("Buscar", maxLines = 1) },
-                                    alwaysShowLabel = true,
-                                )
-                                var grupo = ""
-                                for (d in destinos) {
-                                    if (d.grupo != grupo) {
-                                        grupo = d.grupo
-                                        Text(
-                                            grupo,
-                                            Modifier.padding(top = 8.dp),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                    NavigationRailItem(
-                                        selected = actual.esDe(d.ruta),
-                                        onClick = { ir(d.ruta) },
-                                        icon = { IconoDestino(d, pendientes) },
-                                        label = { Text(d.texto, maxLines = 1) },
-                                        alwaysShowLabel = true,
-                                    )
-                                }
-                                Spacer(Modifier.weight(1f))
-                                for (d in listOf(DESTINO_AYUDA, DESTINO_CUENTA)) {
-                                    NavigationRailItem(
-                                        selected = actual.esDe(d.ruta),
-                                        onClick = { ir(d.ruta) },
-                                        icon = { IconoDestino(d, 0) },
-                                        label = { Text(d.texto, maxLines = 1) },
-                                        alwaysShowLabel = true,
-                                    )
-                                }
-                                TextButton({ verAtajos = true }) { Text("Atajos") }
-                                if (!sesionApp.demo) TextButton({ sesionApp.cerrarSesion() }) { Text("Salir") }
-                            }
-                        }
+                        BarraLateral(
+                            destinos = destinos,
+                            actual = actual,
+                            pendientes = pendientes,
+                            nombre = datosVivos.sesion.miembro.nombre,
+                            demo = sesionApp.demo,
+                            alIr = ::ir,
+                            alBuscar = { buscando = true },
+                            alAtajos = { verAtajos = true },
+                            alSalir = { sesionApp.cerrarSesion() },
+                        )
                     }
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         if (!amplio) BarraSuperior(destinos, onRegistrar = { ir(RutaRegistrar()) }, onBuscar = { buscando = true }, onIr = ::ir, onPrivacidad = { nav.navigate(RutaPrivacidad) }, alAtajos = { verAtajos = true }, demo = sesionApp.demo, salir = { sesionApp.cerrarSesion() })
-                        NavHost(nav, startDestination = RutaHoy, modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                        NavHost(nav, startDestination = RutaHoy, modifier = Modifier.widthIn(max = 1080.dp).fillMaxSize()) {
                             composable<RutaBandeja> { e ->
                                 val r = e.toRoute<RutaBandeja>()
                                 PantallaBandeja(abrirNueva = r.nueva, alAbrir = { nav.navigate(RutaFicha(it)) }, alRegistrar = { nav.navigate(it) })
@@ -391,6 +345,7 @@ fun Shell(estudio: EstudioEnVivo) {
                                 )
                             }
                         }
+                        }
                     }
                 }
             }
@@ -411,15 +366,6 @@ fun Shell(estudio: EstudioEnVivo) {
 }
 
 @Composable
-private fun IconoDestino(d: Destino, pendientes: Int) {
-    if (d.insignia && pendientes > 0) {
-        BadgedBox(badge = { Badge { Text(if (pendientes > 99) "99+" else pendientes.toString()) } }) { Icon(d.icono, contentDescription = null) }
-    } else {
-        Icon(d.icono, contentDescription = null)
-    }
-}
-
-@Composable
 private fun BarraSuperior(destinos: List<Destino>, onRegistrar: () -> Unit, onBuscar: () -> Unit, onIr: (Any) -> Unit, onPrivacidad: () -> Unit, alAtajos: () -> Unit, demo: Boolean, salir: () -> Unit) {
     var mas by remember { mutableStateOf(false) }
     Row(
@@ -427,8 +373,7 @@ private fun BarraSuperior(destinos: List<Destino>, onRegistrar: () -> Unit, onBu
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Michi(Pose.SENTADO, Modifier.size(32.dp))
-        Text("Expedita", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f).padding(start = 4.dp))
+        pe.expedita.ui.tema.LogotipoExpedita(Modifier.weight(1f), tamaño = 24.dp)
         IconButton(onBuscar) { Icon(Iconos.Buscar, contentDescription = "Buscar") }
         TextButton(onRegistrar) {
             Icon(Iconos.Registrar, contentDescription = null, Modifier.size(18.dp))
@@ -443,6 +388,138 @@ private fun BarraSuperior(destinos: List<Destino>, onRegistrar: () -> Unit, onBu
                 DropdownMenuItem(text = { Text("Atajos de teclado") }, onClick = { mas = false; alAtajos() })
                 DropdownMenuItem(text = { Text("Aviso de privacidad") }, onClick = { mas = false; onPrivacidad() })
                 if (!demo) DropdownMenuItem(text = { Text("Salir") }, onClick = { mas = false; salir() })
+            }
+        }
+    }
+}
+
+/** Barra lateral de escritorio (≥ 840 dp): fondo Tinta, logo arriba, ítems de 40 dp, grupos en mayúsculas y usuario abajo. */
+@Composable
+private fun BarraLateral(
+    destinos: List<Destino>,
+    actual: NavDestination?,
+    pendientes: Int,
+    nombre: String,
+    demo: Boolean,
+    alIr: (Any) -> Unit,
+    alBuscar: () -> Unit,
+    alAtajos: () -> Unit,
+    alSalir: () -> Unit,
+) {
+    val x = ExpeditaTema.colores
+    Column(Modifier.width(248.dp).fillMaxHeight().background(x.lateralFondo).padding(horizontal = 12.dp, vertical = 16.dp)) {
+        LogotipoExpedita(Modifier.padding(start = 8.dp, top = 4.dp, bottom = 20.dp), color = x.lateralActivoTexto, tamaño = 26.dp)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            ItemLateral("Buscar", Iconos.Buscar, false, alBuscar, nota = "Ctrl K")
+            var grupo = ""
+            for (d in destinos) {
+                if (d.grupo != grupo) {
+                    grupo = d.grupo
+                    Text(
+                        grupo.uppercase(),
+                        Modifier.padding(start = 12.dp, top = 16.dp, bottom = 4.dp),
+                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
+                        color = x.lateralGrupo,
+                    )
+                }
+                ItemLateral(d.texto, d.icono, actual.esDe(d.ruta), { alIr(d.ruta) }, cuenta = if (d.insignia) pendientes else 0)
+            }
+        }
+        Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            ItemLateral(DESTINO_AYUDA.texto, DESTINO_AYUDA.icono, actual.esDe(DESTINO_AYUDA.ruta), { alIr(DESTINO_AYUDA.ruta) })
+            ItemLateral("Atajos", Iconos.Buscar, false, alAtajos, nota = "?", icono = false)
+            Box(Modifier.padding(vertical = 8.dp).fillMaxWidth().height(1.dp).background(x.lateralActivoFondo))
+            Row(
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+                    .clickable(role = Role.Button, onClickLabel = "Mi cuenta") { alIr(DESTINO_CUENTA.ruta) }
+                    .padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(Modifier.size(32.dp).clip(CircleShape).background(x.sello), contentAlignment = Alignment.Center) {
+                    Text(
+                        nombre.trim().firstOrNull()?.uppercase() ?: "?",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White,
+                    )
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(nombre.ifBlank { "Mi cuenta" }, style = MaterialTheme.typography.labelLarge, color = x.lateralActivoTexto, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Mi cuenta", style = MaterialTheme.typography.bodySmall, color = x.lateralGrupo, maxLines = 1)
+                }
+                if (!demo) {
+                    Text(
+                        "Salir",
+                        Modifier.clip(MaterialTheme.shapes.extraSmall).clickable(role = Role.Button, onClick = alSalir).padding(horizontal = 8.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = x.lateralTexto,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ItemLateral(
+    texto: String,
+    iconoVector: ImageVector,
+    activo: Boolean,
+    alPulsar: () -> Unit,
+    cuenta: Int = 0,
+    nota: String? = null,
+    icono: Boolean = true,
+) {
+    val x = ExpeditaTema.colores
+    val color = if (activo) x.lateralActivoTexto else x.lateralTexto
+    Row(
+        Modifier.fillMaxWidth().height(40.dp).clip(MaterialTheme.shapes.small)
+            .background(if (activo) x.lateralActivoFondo else Color.Transparent)
+            .clickable(role = Role.Tab, onClick = alPulsar)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (icono) Icon(iconoVector, contentDescription = null, tint = color, modifier = Modifier.size(20.dp)) else Spacer(Modifier.size(20.dp))
+        Text(texto, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (cuenta > 0) {
+            Text(if (cuenta > 99) "99+" else cuenta.toString(), style = ExpeditaTema.mono.copy(fontSize = 13.sp), color = color)
+        } else if (nota != null) {
+            Text(nota, style = ExpeditaTema.mono.copy(fontSize = 12.sp), color = x.lateralGrupo)
+        }
+    }
+}
+
+/** Barra inferior de celular: fondo Hoja, borde superior Línea, destinos con ícono de 22 dp y etiqueta; insignia en Lacre. */
+@Composable
+private fun BarraInferior(destinos: List<Destino>, actual: NavDestination?, pendientes: Int, alIr: (Any) -> Unit) {
+    val x = ExpeditaTema.colores
+    Column(Modifier.background(x.hoja).navigationBarsPadding()) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(x.linea))
+        Row(Modifier.fillMaxWidth().height(64.dp)) {
+            for (d in destinos) {
+                val activo = actual.esDe(d.ruta)
+                val color = if (activo) x.tinta else x.grafito
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Tab, onClick = { alIr(d.ruta) }),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    BadgedBox(
+                        badge = {
+                            if (d.insignia && pendientes > 0) {
+                                Badge(containerColor = x.lacre, contentColor = Color.White) { Text(if (pendientes > 99) "99+" else pendientes.toString()) }
+                            }
+                        },
+                    ) { Icon(d.icono, contentDescription = null, tint = color, modifier = Modifier.size(22.dp)) }
+                    Text(
+                        d.corto,
+                        Modifier.padding(top = 4.dp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (activo) FontWeight.SemiBold else FontWeight.Medium),
+                        color = color,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }

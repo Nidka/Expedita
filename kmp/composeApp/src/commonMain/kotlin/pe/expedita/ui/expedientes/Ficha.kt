@@ -24,6 +24,15 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import pe.expedita.ui.componentes.BotonContorno
+import pe.expedita.ui.componentes.BotonDestructivo
+import pe.expedita.ui.componentes.BotonPrimario
+import pe.expedita.ui.componentes.BotonTexto
+import pe.expedita.ui.componentes.FilaPlazo
+import pe.expedita.ui.componentes.TipoPlazo
+import pe.expedita.ui.fechaCorta
+import pe.expedita.ui.plural
+import pe.expedita.ui.tema.ExpeditaTema
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -142,7 +151,7 @@ fun PantallaFicha(id: String, alVolver: () -> Unit, alRegistrar: (String) -> Uni
     val snackbar = LocalSnackbar.current
 
     if (exp == null) {
-        if (!d.cargando) Pagina { EstadoVacio("No se encontró el expediente", Pose.ESPALDAS, accion = { OutlinedButton(alVolver) { Text("Volver") } }) }
+        if (!d.cargando) Pagina { EstadoVacio("No se encontró el expediente", Pose.ESPALDAS, accion = { BotonContorno("Volver", alVolver) }) }
         return
     }
 
@@ -167,18 +176,12 @@ fun PantallaFicha(id: String, alVolver: () -> Unit, alRegistrar: (String) -> Uni
             Pagina {
                 Column(verticalArrangement = Arrangement.spacedBy(24.dp), modifier = Modifier.padding(bottom = 32.dp)) {
                     Column {
-                        TextButton(alVolver, Modifier.padding(top = 8.dp)) {
-                            Icon(Iconos.Izquierda, contentDescription = null, Modifier.size(18.dp))
-                            Text(" Expedientes")
-                        }
+                        BotonTexto("Expedientes", alVolver, Modifier.padding(top = 8.dp), icono = Iconos.Izquierda)
                         EncabezadoPagina(
                             titulo = exp.codigo?.ifEmpty { null } ?: "Expediente",
                             descripcion = "${exp.numero} · ${partes(exp)}",
                             acciones = {
-                                Button({ alRegistrar(exp.id) }) {
-                                    Icon(Iconos.Registrar, contentDescription = null, Modifier.size(18.dp))
-                                    Text("  Registrar acción")
-                                }
+                                BotonPrimario("Registrar acción", { alRegistrar(exp.id) }, icono = Iconos.Registrar)
                                 Box {
                                     IconButton({ menu = true }) { Icon(Iconos.Mas, contentDescription = "Más acciones") }
                                     DropdownMenu(menu, { menu = false }) {
@@ -243,7 +246,7 @@ fun PantallaFicha(id: String, alVolver: () -> Unit, alRegistrar: (String) -> Uni
                                             append(sugerencia)
                                         },
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = ExpeditaTema.colores.grafito,
                                     )
                                 }
                             }
@@ -297,7 +300,7 @@ fun PantallaFicha(id: String, alVolver: () -> Unit, alRegistrar: (String) -> Uni
             title = { Text("Eliminar acción") },
             text = { Text("Se eliminará «${aBorrar.tipo.texto}» del ${fecha(aBorrar.fecha)}. Esta acción no se puede deshacer.") },
             confirmButton = {
-                TextButton({
+                BotonDestructivo("Eliminar", {
                     borrando = null
                     scope.launch {
                         try {
@@ -307,9 +310,9 @@ fun PantallaFicha(id: String, alVolver: () -> Unit, alRegistrar: (String) -> Uni
                             avisar(e.message ?: "No se pudo eliminar.")
                         }
                     }
-                }) { Text("Eliminar", color = MaterialTheme.colorScheme.error) }
+                })
             },
-            dismissButton = { TextButton({ borrando = null }) { Text("Cancelar") } },
+            dismissButton = { BotonTexto("Cancelar", { borrando = null }) },
         )
     }
 }
@@ -332,37 +335,52 @@ private fun Plazos(d: Datos, exp: Expediente, alRegistrarNotificacion: (String) 
         .sortedBy { it.vencimiento ?: LocalDate(9999, 12, 31) }
     if (proximas.isEmpty() && notis.isEmpty()) return
     Seccion("Plazos y próximas acciones", cantidad = proximas.size + notis.size) {
-        Lista {
+        ListaPlazos {
             for (n in notis) {
                 val v = n.vencimiento
-                Fila(
+                val hab = v?.let { d.calendario.habilesEntre(d.hoy, it) }
+                val (tipo, texto) = textoPlazo(v, hab, d.hoy, "Sin plazo definido")
+                FilaPlazo(
+                    tipo = tipo,
+                    textoEstado = texto,
                     titulo = n.asunto.ifEmpty { "Notificación pendiente" },
-                    subtitulo = "Notificación pendiente",
-                    estado = if (v == null) Severidad.URGENTE else if (v < d.hoy) Severidad.VENCIDO else Severidad.PROXIMO,
-                    fin = { if (v != null) Vence(v, d.hoy, d.calendario.habilesEntre(d.hoy, v)) },
-                    rapidas = {
-                        IconButton({ alRegistrarNotificacion(n.id) }) { Icon(Iconos.Registrar, contentDescription = "Registrar la acción que la atiende") }
-                        IconButton({ alAtendida(n.id) }) { Icon(Iconos.Check, contentDescription = "Marcar como atendida") }
+                    juzgado = "Notificación pendiente",
+                    acciones = {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            BotonContorno("Hecho", { alAtendida(n.id) }, icono = Iconos.Check)
+                            BotonContorno("Registrar acción", { alRegistrarNotificacion(n.id) })
+                        }
                     },
                 )
             }
             for (a in proximas) {
                 val f = a.proximaFecha!!
                 val hab = d.calendario.habilesEntre(d.hoy, f)
-                Fila(
+                val (tipo, texto) = textoPlazo(f, hab, d.hoy, "")
+                FilaPlazo(
+                    tipo = tipo,
+                    textoEstado = texto,
                     titulo = a.proxima!!,
-                    subtitulo = "Próxima acción",
-                    estado = if (hab < 0) Severidad.VENCIDO else if (hab <= 3) Severidad.URGENTE else Severidad.PROXIMO,
-                    fin = { Vence(f, d.hoy, hab) },
-                    rapidas = {
-                        IconButton({ alCambiar(CambiosAccion(proximaCumplida = true), "Marcada como hecha", a.id) }) {
-                            Icon(Iconos.Check, contentDescription = "Marcar como hecha")
-                        }
-                    },
+                    juzgado = "Próxima acción",
+                    acciones = { BotonContorno("Hecho", { alCambiar(CambiosAccion(proximaCumplida = true), "Marcada como hecha", a.id) }, icono = Iconos.Check) },
                 )
             }
         }
     }
+}
+
+/** Tipo y frase de estado de un plazo: «Vence hoy», «Vencido hace 2 días hábiles», «Lun 7 · faltan 2 días hábiles». */
+private fun textoPlazo(f: LocalDate?, habiles: Int?, hoy: LocalDate, sinPlazo: String): Pair<TipoPlazo, String> = when {
+    f == null || habiles == null -> TipoPlazo.HOY to sinPlazo
+    f < hoy -> TipoPlazo.VENCIDO to "Vencido hace ${plural(maxOf(-habiles, 1), "día hábil", "días hábiles")}"
+    f == hoy -> TipoPlazo.HOY to "Vence hoy"
+    else -> TipoPlazo.PROXIMO to "${fechaCorta(f)} · faltan ${plural(habiles, "día hábil", "días hábiles")}"
+}
+
+/** En escritorio las filas van en una lista con borde; en celular, cada una como tarjeta. */
+@Composable
+private fun ListaPlazos(contenido: @Composable () -> Unit) {
+    if (LocalAnchoAmplio.current) Lista { contenido() } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { contenido() }
 }
 
 @Composable
@@ -370,14 +388,14 @@ private fun ItemHistorialVista(h: ItemHistorial, puedeBorrar: Boolean, alEditar:
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.padding(top = 6.dp).size(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("${fecha(h.fecha)} · ${h.tipo}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("${fecha(h.fecha)} · ${h.tipo}", style = MaterialTheme.typography.labelMedium, color = ExpeditaTema.colores.grafito)
             Text(h.titulo, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
             if (h.texto.isNotEmpty()) Text(h.texto, style = MaterialTheme.typography.bodyMedium)
-            if (h.meta.isNotEmpty()) Text(h.meta, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (h.meta.isNotEmpty()) Text(h.meta, style = MaterialTheme.typography.labelMedium, color = ExpeditaTema.colores.grafito)
             if (h.accion != null) {
                 Row {
-                    TextButton({ alEditar(h.accion) }) { Text("Editar") }
-                    if (puedeBorrar) TextButton({ alBorrar(h.accion) }) { Text("Eliminar", color = MaterialTheme.colorScheme.error) }
+                    BotonTexto("Editar", { alEditar(h.accion) })
+                    if (puedeBorrar) BotonDestructivo("Eliminar", { alBorrar(h.accion) })
                 }
             }
         }
@@ -403,10 +421,10 @@ private fun DesgloseCej(numero: String, alRegistrarRevision: () -> Unit) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((k, v, nombre) in campos) {
                     Column {
-                        Text(k, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(k, style = MaterialTheme.typography.labelMedium, color = ExpeditaTema.colores.grafito)
                         Row {
                             Mono(v)
-                            if (nombre != null) Text(" · $nombre", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (nombre != null) Text(" · $nombre", style = MaterialTheme.typography.bodySmall, color = ExpeditaTema.colores.grafito)
                         }
                     }
                 }
@@ -415,12 +433,12 @@ private fun DesgloseCej(numero: String, alRegistrarRevision: () -> Unit) {
         Text(
             "Usa «Por código de expediente» en el CEJ y resuelve el captcha. Al terminar, registra lo que encontraste.",
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = ExpeditaTema.colores.grafito,
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            OutlinedButton({ portapapeles.setText(AnnotatedString(numero)); avisar("Número copiado") }) { Text("Copiar número") }
-            OutlinedButton({ uri.openUri(URL_CEJ) }) { Text("Abrir CEJ") }
-            Button(alRegistrarRevision) { Text("Registrar revisión del CEJ") }
+            BotonContorno("Copiar número", { portapapeles.setText(AnnotatedString(numero)); avisar("Número copiado") })
+            BotonContorno("Abrir CEJ", { uri.openUri(URL_CEJ) })
+            BotonContorno("Registrar revisión del CEJ", alRegistrarRevision)
         }
     }
 }
@@ -449,7 +467,7 @@ private fun TarjetaDatos(exp: Expediente, d: Datos, diasSinMov: Int?) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             for ((k, v) in filas) {
                 Column {
-                    Text(k, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(k, style = MaterialTheme.typography.labelMedium, color = ExpeditaTema.colores.grafito)
                     Text(v!!, style = MaterialTheme.typography.bodyMedium)
                 }
             }

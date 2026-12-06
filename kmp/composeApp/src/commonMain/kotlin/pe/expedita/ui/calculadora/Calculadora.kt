@@ -1,5 +1,7 @@
 package pe.expedita.ui.calculadora
 
+import pe.expedita.ui.componentes.BotonContorno
+import pe.expedita.ui.componentes.BotonTexto
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -134,13 +136,13 @@ fun PantallaCalculadora(alRegistrarNotificacion: () -> Unit) {
                                 )
                             } else {
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    OutlinedTextField(
+                                    pe.expedita.ui.fase2b.CampoTexto(
                                         diasTexto,
                                         { diasTexto = it.filter(Char::isDigit).take(3) },
+                                        "Días",
                                         Modifier.weight(1f),
-                                        label = { Text("Días") },
-                                        singleLine = true,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        teclado = KeyboardType.Number,
+                                        mono = true,
                                     )
                                     Selector(
                                         "Se cuentan", unidad, listOf(UnidadPlazo.HABILES, UnidadPlazo.NATURALES),
@@ -167,7 +169,7 @@ fun PantallaCalculadora(alRegistrarNotificacion: () -> Unit) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         Box(
                                             Modifier.padding(top = 5.dp).size(11.dp).clip(CircleShape)
-                                                .background(if (i == pasos.lastIndex) MaterialTheme.colorScheme.primary else ExpeditaTema.colores.ocre),
+                                                .background(if (i == pasos.lastIndex) MaterialTheme.colorScheme.primary else ExpeditaTema.colores.sello),
                                         )
                                         Column {
                                             Text(t, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
@@ -190,8 +192,8 @@ fun PantallaCalculadora(alRegistrarNotificacion: () -> Unit) {
                                 }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton({ portapapeles.setText(AnnotatedString(texto)); avisar("Cómputo copiado") }) { Text("Copiar cómputo") }
-                                TextButton(alRegistrarNotificacion) { Text("Registrar notificación") }
+                                BotonContorno("Copiar cómputo", { portapapeles.setText(AnnotatedString(texto)); avisar("Cómputo copiado") })
+                                BotonTexto("Registrar notificación", alRegistrarNotificacion)
                             }
                         }
                     }

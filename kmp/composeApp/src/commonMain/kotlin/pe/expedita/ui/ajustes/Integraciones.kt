@@ -1,5 +1,8 @@
 package pe.expedita.ui.ajustes
 
+import pe.expedita.ui.componentes.BotonContorno
+import pe.expedita.ui.componentes.BotonPrimario
+import pe.expedita.ui.componentes.BotonTexto
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -87,7 +90,7 @@ internal fun PestanaRecordatorio() {
                     "Recordatorio diario por correo",
                     "De lunes a viernes a las 8:00 (hora de Lima) llega a todo el equipo un correo con lo vencido, lo que vence en los próximos 7 días y las audiencias de los próximos 3 días. Si no hay nada pendiente, no se envía. Lo envía el Gmail del estudio, sin límites de Supabase.",
                 )
-                OutlinedButton(::copiarScript, enabled = !copiando) { Text(if (copiando) "Preparando…" else "Copiar script") }
+                BotonContorno(if (copiando) "Preparando…" else "Copiar script", ::copiarScript, habilitado = !copiando)
                 ListaNumerada(
                     listOf(
                         "Pulsa «Copiar script» (ya incluye los datos del estudio).",
@@ -96,7 +99,7 @@ internal fun PestanaRecordatorio() {
                         "Para probarlo al momento, ejecuta **enviarAhora**: llega el correo a todo el equipo.",
                     ),
                 )
-                TextButton({ uri.openUri(URL_SCRIPTS) }) { Text("Abrir script.google.com") }
+                BotonTexto("Abrir script.google.com", { uri.openUri(URL_SCRIPTS) })
                 Text(
                     "El script lleva la clave secreta del estudio: no lo compartas fuera del estudio. Para quitar el recordatorio, ejecuta desactivar.",
                     style = MaterialTheme.typography.bodySmall,
@@ -172,7 +175,7 @@ internal fun PestanaSinoe() {
                     "Avisos del SINOE desde Gmail",
                     "Mientras alguien del estudio tenga Expedita abierta, cada 10 minutos se revisa el correo y cada aviso nuevo entra a la bandeja con su expediente. El script solo lee; no envía ni borra correos, y no se guarda ninguna contraseña del SINOE.",
                 )
-                OutlinedButton(::copiarScript) { Text("Copiar script") }
+                BotonContorno("Copiar script", ::copiarScript)
                 ListaNumerada(
                     listOf(
                         "Con la cuenta de Gmail que recibe los avisos, entra a script.google.com y crea un proyecto nuevo.",
@@ -183,7 +186,7 @@ internal fun PestanaSinoe() {
                         "Pega la URL y la clave aquí y pulsa «Guardar y probar».",
                     ),
                 )
-                TextButton({ uri.openUri(URL_SCRIPTS) }) { Text("Abrir script.google.com") }
+                BotonTexto("Abrir script.google.com", { uri.openUri(URL_SCRIPTS) })
             }
         },
         {
@@ -193,7 +196,7 @@ internal fun PestanaSinoe() {
                     CampoTexto(url, { url = it }, "URL del script (termina en /exec)", teclado = KeyboardType.Uri, marcador = "https://script.google.com/macros/s/…/exec")
                     CampoTexto(clave, { clave = it }, "Clave", mono = true, ayuda = "La que aparece en el registro al ejecutar «configurar».")
                     if (error != null) Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
-                    Button(::guardarYProbar, enabled = !probando && url.isNotBlank() && clave.isNotBlank()) { Text(if (probando) "Leyendo el correo…" else "Guardar y probar") }
+                    BotonPrimario(if (probando) "Leyendo el correo…" else "Guardar y probar", ::guardarYProbar, habilitado = !probando && url.isNotBlank() && clave.isNotBlank())
                 }
                 prueba?.let { (total, conNumero, ejemplos) ->
                     Tarjeta {
@@ -273,7 +276,7 @@ internal fun PestanaDrive(alAbrirExpediente: (String) -> Unit) {
                     "Conectar el Drive del estudio",
                     "Expedita muestra en cada expediente los archivos de la carpeta del cliente. Solo lee nombres y enlaces: los archivos se quedan en el Drive con sus permisos de siempre.",
                 )
-                OutlinedButton(::copiarScript) { Text("Copiar script") }
+                BotonContorno("Copiar script", ::copiarScript)
                 ListaNumerada(
                     listOf(
                         "Con la cuenta dueña del Drive, entra a script.google.com y crea un proyecto nuevo.",
@@ -284,7 +287,7 @@ internal fun PestanaDrive(alAbrirExpediente: (String) -> Unit) {
                         "Pega la URL y la clave aquí y pulsa «Guardar y probar».",
                     ),
                 )
-                TextButton({ uri.openUri(URL_SCRIPTS) }) { Text("Abrir script.google.com") }
+                BotonTexto("Abrir script.google.com", { uri.openUri(URL_SCRIPTS) })
             }
         },
         {
@@ -297,7 +300,7 @@ internal fun PestanaDrive(alAbrirExpediente: (String) -> Unit) {
                     CampoTexto(url, { url = it }, "URL del script (termina en /exec)", teclado = KeyboardType.Uri, marcador = "https://script.google.com/macros/s/…/exec")
                     CampoTexto(clave, { clave = it }, "Clave", mono = true, ayuda = "La que aparece en el registro al ejecutar «configurar».")
                     if (error != null) Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
-                    Button(::guardarYProbar, enabled = !probando && url.isNotBlank() && clave.isNotBlank()) { Text(if (probando) "Leyendo el Drive…" else "Guardar y probar") }
+                    BotonPrimario(if (probando) "Leyendo el Drive…" else "Guardar y probar", ::guardarYProbar, habilitado = !probando && url.isNotBlank() && clave.isNotBlank())
                 }
                 prueba?.let { (catalogo, r) ->
                     Tarjeta {

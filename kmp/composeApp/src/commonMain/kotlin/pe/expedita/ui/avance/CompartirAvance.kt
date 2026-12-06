@@ -1,5 +1,9 @@
 package pe.expedita.ui.avance
 
+import pe.expedita.ui.componentes.BotonContorno
+import pe.expedita.ui.componentes.BotonDestructivo
+import pe.expedita.ui.componentes.BotonPrimario
+import pe.expedita.ui.componentes.BotonTexto
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -129,10 +133,10 @@ fun DialogoCompartirAvance(exp: Expediente, abierto: Boolean, alCerrar: () -> Un
         titulo = "Compartir avance con el cliente",
         descripcion = "El cliente verá la etapa, las fechas y tipos de movimiento y sus próximas audiencias. No verá notas, descripciones, responsables ni documentos.",
         alCerrar = alCerrar,
-        botones = { TextButton(alCerrar) { Text("Cerrar") } },
+        botones = { BotonTexto("Cerrar", alCerrar) },
     ) {
         Selector("Vigencia del enlace", vigencia, VIGENCIAS.map { it.first }, { v -> VIGENCIAS.first { it.first == v }.second }, Modifier.fillMaxWidth()) { vigencia = it }
-        Button(::crear, enabled = !ocupado, modifier = Modifier.fillMaxWidth()) { Text(if (ocupado) "Creando…" else "Crear y copiar enlace") }
+        BotonPrimario(if (ocupado) "Creando…" else "Crear y copiar enlace", ::crear, modifier = Modifier.fillMaxWidth(), habilitado = !ocupado)
 
         Text(
             "Enlaces activos" + (if (enlaces != null) " (${vigentes.size})" else ""),
@@ -152,7 +156,7 @@ fun DialogoCompartirAvance(exp: Expediente, abierto: Boolean, alCerrar: () -> Un
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(
                                 "…/avance/${e.token.take(10)}…",
-                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = pe.expedita.ui.tema.ExpeditaTema.mono.fontFamily),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
@@ -162,10 +166,10 @@ fun DialogoCompartirAvance(exp: Expediente, abierto: Boolean, alCerrar: () -> Un
                             )
                         }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            OutlinedButton({ copiarEnlace(e.token) }) { Text("Copiar") }
-                            OutlinedButton({ uri.openUri(whatsapp(e.token)) }) { Text("WhatsApp") }
-                            TextButton({ uri.openUri(urlAvance(e.token)) }) { Text("Ver") }
-                            TextButton({ revocar(e.id) }) { Text("Desactivar", color = MaterialTheme.colorScheme.error) }
+                            BotonContorno("Copiar", { copiarEnlace(e.token) })
+                            BotonContorno("WhatsApp", { uri.openUri(whatsapp(e.token)) })
+                            BotonTexto("Ver", { uri.openUri(urlAvance(e.token)) })
+                            BotonDestructivo("Desactivar", { revocar(e.id) })
                         }
                     }
                     Separador()

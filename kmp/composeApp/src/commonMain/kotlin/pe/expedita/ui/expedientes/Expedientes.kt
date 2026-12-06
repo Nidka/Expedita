@@ -12,14 +12,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import pe.expedita.ui.componentes.BotonContorno
+import pe.expedita.ui.componentes.BotonPrimario
+import pe.expedita.ui.componentes.BotonTexto
+import pe.expedita.ui.componentes.CampoTexto
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -149,18 +150,15 @@ fun PantallaExpedientes(alAbrir: (String) -> Unit, abrirNuevo: Boolean = false) 
                     EncabezadoPagina(
                         "Expedientes",
                         "${plural(d.expedientes.count { it.estado == EstadoExpediente.ACTIVO }, "activo", "activos")} · ${plural(carpetas.size, "carpeta", "carpetas")} por materia",
-                        acciones = { Button({ agregando = true }) { Text("Agregar expediente") } },
+                        acciones = { BotonPrimario("Agregar expediente", { agregando = true }) },
                         ayuda = "expedientes",
                     )
-                    OutlinedTextField(
-                        value = f.busqueda,
-                        onValueChange = { v -> estado.cambiar { it.copy(busqueda = v) } },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        leadingIcon = { Icon(Iconos.Buscar, contentDescription = null) },
-                        placeholder = { Text("Buscar en todas las carpetas") },
-                        label = { Text("Buscar por código, número, cliente o juzgado") },
-                        shape = MaterialTheme.shapes.small,
+                    CampoTexto(
+                        f.busqueda,
+                        { v -> estado.cambiar { it.copy(busqueda = v) } },
+                        "Buscar por código, número, cliente o juzgado",
+                        Modifier.fillMaxWidth(),
+                        placeholder = "Buscar en todas las carpetas",
                     )
                     FlowRow(
                         Modifier.fillMaxWidth().padding(top = 12.dp),
@@ -182,7 +180,7 @@ fun PantallaExpedientes(alAbrir: (String) -> Unit, abrirNuevo: Boolean = false) 
                         else "${f.carpeta.ifEmpty { "Todas las carpetas" }} · ${lista.size}",
                         Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = ExpeditaTema.colores.grafito,
                     )
                 }
             }
@@ -194,7 +192,7 @@ fun PantallaExpedientes(alAbrir: (String) -> Unit, abrirNuevo: Boolean = false) 
                         if (d.expedientes.isNotEmpty()) "No hay expedientes con estos filtros" else "Aún no hay expedientes",
                         if (d.expedientes.isNotEmpty()) Pose.PENSANDO else Pose.LIBROS,
                         texto = if (d.expedientes.isEmpty()) "Agrégalos uno a uno con su número o importa tu cuadro de Excel desde Ajustes." else null,
-                        accion = if (d.expedientes.isEmpty()) ({ Button({ agregando = true }) { Text("Agregar el primero") } }) else null,
+                        accion = if (d.expedientes.isEmpty()) ({ BotonPrimario("Agregar el primero", { agregando = true }) }) else null,
                     )
                 }
             }
@@ -214,8 +212,8 @@ fun PantallaExpedientes(alAbrir: (String) -> Unit, abrirNuevo: Boolean = false) 
                             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("${f.mostrar} de ${lista.size}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            OutlinedButton({ estado.mostrarMas() }) { Text("Mostrar ${minOf(TANDA, lista.size - f.mostrar)} más") }
+                            Text("${f.mostrar} de ${lista.size}", style = MaterialTheme.typography.bodySmall, color = ExpeditaTema.colores.grafito)
+                            BotonContorno("Mostrar ${minOf(TANDA, lista.size - f.mostrar)} más", { estado.mostrarMas() })
                         }
                     }
                 }
@@ -244,10 +242,10 @@ private fun FilaExpediente(fila: FilaExp, diasAlerta: Int, alPulsar: () -> Unit)
         detalle = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (!e.codigo.isNullOrEmpty()) Codigo(e.codigo!!)
-                Mono(e.numero, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Mono(e.numero, color = ExpeditaTema.colores.grafito)
             }
             val sub = listOfNotNull(e.organo?.ifEmpty { null }, if (e.estado == EstadoExpediente.ARCHIVADO) "Archivado" else e.etapa?.ifEmpty { null }).joinToString(" · ")
-            if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.labelSmall, color = ExpeditaTema.colores.grafito, maxLines = 1)
         },
         fin = {
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -256,7 +254,7 @@ private fun FilaExpediente(fila: FilaExp, diasAlerta: Int, alPulsar: () -> Unit)
                     mov != null -> Text(
                         if (mov.dias == 1) "1 día" else "${mov.dias} días",
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (mov.dias > diasAlerta) ExpeditaTema.colores.advertenciaTexto else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (mov.dias > diasAlerta) ExpeditaTema.colores.advertenciaTexto else ExpeditaTema.colores.grafito,
                     )
                 }
             }
@@ -284,18 +282,19 @@ private fun DialogoAgregar(alCerrar: () -> Unit, alAgregar: (String) -> Unit) {
         title = { Text("Agregar expediente") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Basta el número del Poder Judicial; la vía se deduce sola.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(numero, { numero = it; error = null }, label = { Text("Número de expediente") }, placeholder = { Text("00000-0000-0-0000-JR-CI-00") }, singleLine = true, isError = error != null, supportingText = error?.let { { Text(it) } })
-                OutlinedTextField(codigo, { codigo = it }, label = { Text("Código interno (opcional)") }, singleLine = true)
-                OutlinedTextField(cliente, { cliente = it }, label = { Text("Cliente (opcional)") }, singleLine = true)
-                OutlinedTextField(materia, { materia = it }, label = { Text("Materia (opcional)") }, singleLine = true)
-                OutlinedTextField(organo, { organo = it }, label = { Text("Juzgado / órgano (opcional)") }, singleLine = true)
+                Text("Basta el número del Poder Judicial; la vía se deduce sola.", style = MaterialTheme.typography.bodySmall, color = ExpeditaTema.colores.grafito)
+                CampoTexto(numero, { numero = it; error = null }, "Número de expediente", Modifier.fillMaxWidth(), placeholder = "00000-0000-0-0000-JR-CI-00", error = error, mono = true)
+                CampoTexto(codigo, { codigo = it }, "Código interno (opcional)", Modifier.fillMaxWidth())
+                CampoTexto(cliente, { cliente = it }, "Cliente (opcional)", Modifier.fillMaxWidth())
+                CampoTexto(materia, { materia = it }, "Materia (opcional)", Modifier.fillMaxWidth())
+                CampoTexto(organo, { organo = it }, "Juzgado / órgano (opcional)", Modifier.fillMaxWidth())
             }
         },
         confirmButton = {
-            Button(
-                enabled = !guardando,
-                onClick = {
+            BotonPrimario(
+                if (guardando) "Guardando…" else "Agregar",
+                habilitado = !guardando,
+                alPulsar = {
                     guardando = true
                     scope.launch {
                         try {
@@ -308,8 +307,8 @@ private fun DialogoAgregar(alCerrar: () -> Unit, alAgregar: (String) -> Unit) {
                         }
                     }
                 },
-            ) { Text(if (guardando) "Guardando…" else "Agregar") }
+            )
         },
-        dismissButton = { TextButton(alCerrar, enabled = !guardando) { Text("Cancelar") } },
+        dismissButton = { BotonTexto("Cancelar", alCerrar, habilitado = !guardando) },
     )
 }

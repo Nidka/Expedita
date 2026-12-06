@@ -6,11 +6,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import pe.expedita.ui.componentes.BotonDestructivo
+import pe.expedita.ui.componentes.BotonPrimario
+import pe.expedita.ui.componentes.BotonTexto
+import pe.expedita.ui.tema.ExpeditaTema
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -91,13 +93,13 @@ fun SuscribirCalendario(alCerrar: () -> Unit) {
         "Ver la agenda en tu calendario",
         alCerrar,
         "Plazos, audiencias y próximas acciones del estudio en Google Calendar, el iPhone u Outlook. Se actualiza solo, cada pocas horas (lo decide cada calendario).",
-        pie = { TextButton(alCerrar) { Text("Cerrar") } },
+        pie = { BotonTexto("Cerrar", alCerrar) },
     ) {
         if (url.isEmpty()) {
             Text(
                 "Disponible cuando el estudio está conectado a la base de datos.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = ExpeditaTema.colores.grafito,
             )
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -107,22 +109,22 @@ fun SuscribirCalendario(alCerrar: () -> Unit) {
                     label = { Text("Dirección del calendario") },
                     textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                 )
-                Button({
+                BotonPrimario("Copiar", {
                     portapapeles.setText(AnnotatedString(url))
                     marcarPaso(miembro.orgId, miembro.userId, PasoId.CALENDARIO)
                     avisar("Dirección copiada. Ahora pégala en tu calendario; los pasos están aquí abajo.")
-                }) { Text("Copiar") }
+                })
             }
             Text(
                 "Es privada: quien la tenga verá los plazos y audiencias con los nombres de los clientes. No la publiques.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = ExpeditaTema.colores.grafito,
             )
             for ((titulo, pasos) in PASOS) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(titulo, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
                     pasos.forEachIndexed { i, p ->
-                        Text("${i + 1}. $p", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${i + 1}. $p", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyMedium, color = ExpeditaTema.colores.grafito)
                     }
                 }
             }
@@ -132,11 +134,9 @@ fun SuscribirCalendario(alCerrar: () -> Unit) {
                         "¿Se filtró la dirección o salió alguien del equipo?",
                         Modifier.weight(1f),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = ExpeditaTema.colores.grafito,
                     )
-                    TextButton({ confirmando = true }, enabled = !cambiando) {
-                        Text(if (cambiando) "Cambiando…" else "Cambiar dirección", color = MaterialTheme.colorScheme.error)
-                    }
+                    BotonDestructivo(if (cambiando) "Cambiando…" else "Cambiar dirección", { confirmando = true }, habilitado = !cambiando)
                 }
             }
         }
@@ -146,8 +146,8 @@ fun SuscribirCalendario(alCerrar: () -> Unit) {
             onDismissRequest = { confirmando = false },
             title = { Text("Cambiar dirección") },
             text = { Text("La dirección actual dejará de funcionar en todos los calendarios donde se agregó. ¿Continuar?") },
-            confirmButton = { TextButton({ confirmando = false; cambiar() }) { Text("Continuar") } },
-            dismissButton = { TextButton({ confirmando = false }) { Text("Cancelar") } },
+            confirmButton = { BotonDestructivo("Continuar", { confirmando = false; cambiar() }) },
+            dismissButton = { BotonTexto("Cancelar", { confirmando = false }) },
         )
     }
 }

@@ -1,5 +1,8 @@
 package pe.expedita.ui.primerospasos
 
+import androidx.compose.ui.Alignment
+import pe.expedita.ui.componentes.BotonPrimario
+import pe.expedita.ui.componentes.BotonTexto
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,7 +73,7 @@ fun DialogoBienvenida(alNavegar: (String) -> Unit) {
             Pose.ALERTA,
             "«Hoy» te dice qué hacer",
             "Es la primera pantalla. Junta lo vencido, lo que vence esta semana y los expedientes que llevan tiempo quietos.",
-            listOf("Rojo: vencido. Empieza por ahí.", "Ocre: vence en 3 días hábiles o menos.", "Cada fila te lleva al expediente."),
+            listOf("Rojo: vencido. Empieza por ahí.", "Ámbar: vence en 3 días hábiles o menos.", "Cada fila te lleva al expediente."),
         ),
         Lamina(
             Pose.MARTILLO,
@@ -102,7 +105,12 @@ fun DialogoBienvenida(alNavegar: (String) -> Unit) {
 
     AlertDialog(
         onDismissRequest = { cerrar() },
-        icon = { Michi(l.pose, Modifier.size(112.dp)) },
+        icon = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (i == 0) pe.expedita.ui.tema.LogotipoExpedita(tamaño = 28.dp)
+                Michi(l.pose, Modifier.size(if (i == 0) 88.dp else 112.dp))
+            }
+        },
         title = { Text(l.titulo) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -110,7 +118,7 @@ fun DialogoBienvenida(alNavegar: (String) -> Unit) {
                 Text(l.texto, style = MaterialTheme.typography.bodyMedium)
                 for (p in l.puntos) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(Modifier.padding(top = 8.dp).size(6.dp).clip(CircleShape).background(ExpeditaTema.colores.ocre))
+                        Box(Modifier.padding(top = 8.dp).size(6.dp).clip(CircleShape).background(ExpeditaTema.colores.sello))
                         Text(p, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
@@ -126,13 +134,13 @@ fun DialogoBienvenida(alNavegar: (String) -> Unit) {
         },
         confirmButton = {
             when {
-                !ultima -> Button({ i++ }) { Text("Siguiente") }
-                esAdmin -> Button({ cerrar("/primeros-pasos") }) { Text("Ir a primeros pasos") }
-                else -> Button({ cerrar() }) { Text("Empezar") }
+                !ultima -> BotonPrimario("Siguiente", { i++ })
+                esAdmin -> BotonPrimario("Ir a primeros pasos", { cerrar("/primeros-pasos") })
+                else -> BotonPrimario("Empezar", { cerrar() })
             }
         },
         dismissButton = {
-            if (i > 0) TextButton({ i-- }) { Text("Anterior") } else TextButton({ cerrar() }) { Text("Saltar") }
+            if (i > 0) BotonTexto("Anterior", { i-- }) else BotonTexto("Saltar", { cerrar() })
         },
     )
 }

@@ -1,5 +1,15 @@
 package pe.expedita.ui.acceso
 
+import pe.expedita.ui.componentes.BotonContorno
+import pe.expedita.ui.componentes.BotonPrimario
+import pe.expedita.ui.componentes.BotonTexto
+import pe.expedita.ui.componentes.CajaCampo
+import pe.expedita.ui.componentes.EtiquetaCampo
+import pe.expedita.ui.tema.ExpeditaTema
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
 import pe.expedita.ui.cuenta.marcarClaveDefinida
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -15,14 +25,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,7 +65,7 @@ private fun mensaje(e: Exception): String {
 
 @Composable
 private fun Marco(contenido: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Column(Modifier.fillMaxSize().background(ExpeditaTema.colores.papel)) {
         Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
             Column(Modifier.widthIn(max = 360.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 48.dp)) { contenido() }
         }
@@ -67,7 +73,7 @@ private fun Marco(contenido: @Composable androidx.compose.foundation.layout.Colu
             "Tus datos y los de tus clientes quedan solo en el espacio de tu estudio.\nExpedita · Procuración judicial · Perú",
             Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 24.dp),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = ExpeditaTema.colores.grafito,
             textAlign = TextAlign.Center,
         )
     }
@@ -76,17 +82,14 @@ private fun Marco(contenido: @Composable androidx.compose.foundation.layout.Colu
 @Composable
 private fun Cabecera(titulo: String, texto: String? = null) {
     Column(Modifier.fillMaxWidth().padding(bottom = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(Modifier.padding(bottom = 32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Michi(Pose.SENTADO, Modifier.size(32.dp))
-            Text("Expedita", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-        }
-        Text(titulo, style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold), textAlign = TextAlign.Center)
+        pe.expedita.ui.tema.LogotipoExpedita(Modifier.padding(bottom = 32.dp), tamaño = 32.dp)
+        Text(titulo, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
         if (texto != null) {
             Text(
                 texto,
                 Modifier.padding(top = 12.dp),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = ExpeditaTema.colores.grafito,
                 textAlign = TextAlign.Center,
             )
         }
@@ -105,24 +108,31 @@ private fun Campo(
     teclado: KeyboardType = KeyboardType.Text,
     extra: @Composable (() -> Unit)? = null,
 ) {
-    OutlinedTextField(
-        valor,
-        alCambiar,
-        modifier.fillMaxWidth(),
-        label = { Text(etiqueta) },
-        singleLine = true,
-        isError = error != null,
-        supportingText = error?.let { { Text(it) } },
-        visualTransformation = if (clave && !visible) PasswordVisualTransformation() else VisualTransformation.None,
-        keyboardOptions = KeyboardOptions(keyboardType = if (clave) KeyboardType.Password else teclado),
-        trailingIcon = extra,
-        shape = MaterialTheme.shapes.medium,
-    )
+    val interaccion = remember { MutableInteractionSource() }
+    val enfocado by interaccion.collectIsFocusedAsState()
+    val estilo = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface)
+    EtiquetaCampo(etiqueta, modifier.fillMaxWidth(), error = error) {
+        CajaCampo(error = error != null, enfocado = enfocado) {
+            BasicTextField(
+                valor,
+                alCambiar,
+                Modifier.weight(1f),
+                singleLine = true,
+                textStyle = estilo,
+                cursorBrush = SolidColor(ExpeditaTema.colores.sello),
+                visualTransformation = if (clave && !visible) PasswordVisualTransformation() else VisualTransformation.None,
+                keyboardOptions = KeyboardOptions(keyboardType = if (clave) KeyboardType.Password else teclado),
+                interactionSource = interaccion,
+                decorationBox = { interno -> Box(Modifier.heightIn(min = 44.dp), contentAlignment = Alignment.CenterStart) { interno() } },
+            )
+            extra?.invoke()
+        }
+    }
 }
 
 @Composable
 private fun BotonPrincipal(texto: String, alPulsar: () -> Unit, habilitado: Boolean = true) {
-    Button(alPulsar, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = habilitado, shape = MaterialTheme.shapes.medium) { Text(texto) }
+    BotonPrimario(texto, alPulsar, Modifier.fillMaxWidth(), habilitado = habilitado)
 }
 
 /** Acceso con correo y contraseña (Acceso.tsx). En modo demo no se muestra: la sesión demo entra directo. */
@@ -199,29 +209,25 @@ fun PantallaAcceso(c: Contenedor, alEntrar: () -> Unit, alVerPrivacidad: () -> U
     val correoElegido: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Text(email, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), maxLines = 1, modifier = Modifier.weight(1f, fill = false))
-            Text(" · ", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton(::volver) { Text("Cambiar") }
+            Text(" · ", color = ExpeditaTema.colores.grafito)
+            BotonTexto("Cambiar", ::volver)
         }
     }
 
     Marco {
         if (paso == Paso.ENVIADO) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Revisa tu correo", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold))
+                Text("Revisa tu correo", style = MaterialTheme.typography.headlineMedium)
                 Text(
                     (if (motivoRecuperar) "Enviamos un enlace para crear una contraseña nueva a " else "Enviamos un enlace de acceso a ") + "$email. Ábrelo en este dispositivo.",
                     Modifier.padding(top = 12.dp),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = ExpeditaTema.colores.grafito,
                     textAlign = TextAlign.Center,
                 )
-                Text("Si no lo ves en unos minutos, revisa la carpeta de spam.", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-                TextButton(
-                    { if (motivoRecuperar) recuperar() else ejecutar { c.auth.enviarEnlaceMagico(email.trim()); espera = 60 } },
-                    Modifier.padding(top = 24.dp),
-                    enabled = espera <= 0 && !cargando,
-                ) { Text(if (espera > 0) "Reenviar enlace en $espera s" else "Reenviar enlace") }
-                TextButton(::volver) { Text("Usar otro correo") }
+                Text("Si no lo ves en unos minutos, revisa la carpeta de spam.", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, color = ExpeditaTema.colores.grafito, textAlign = TextAlign.Center)
+                BotonTexto(if (espera > 0) "Reenviar enlace en $espera s" else "Reenviar enlace", { if (motivoRecuperar) recuperar() else ejecutar { c.auth.enviarEnlaceMagico(email.trim()); espera = 60 } }, modifier = Modifier.padding(top = 24.dp), habilitado = espera <= 0 && !cargando)
+                BotonTexto("Usar otro correo", ::volver)
                 if (error != null) Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
             return@Marco
@@ -237,18 +243,16 @@ fun PantallaAcceso(c: Contenedor, alEntrar: () -> Unit, alVerPrivacidad: () -> U
                     "¿No tienes acceso? Pide a quien administra tu estudio que te invite desde Ajustes → Equipo.",
                     Modifier.padding(top = 32.dp),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = ExpeditaTema.colores.grafito,
                     textAlign = TextAlign.Center,
                 )
-                TextButton(alVerPrivacidad, Modifier.align(Alignment.CenterHorizontally)) { Text("Aviso de privacidad") }
+                BotonTexto("Aviso de privacidad", alVerPrivacidad, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
             Paso.METODO -> {
                 correoElegido()
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     BotonPrincipal("Entrar con mi contraseña", { error = null; paso = Paso.CLAVE })
-                    OutlinedButton({ error = null; paso = Paso.CREAR }, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
-                        Text("Primera vez: crear mi contraseña")
-                    }
+                    BotonContorno("Primera vez: crear mi contraseña", { error = null; paso = Paso.CREAR }, Modifier.fillMaxWidth())
                 }
             }
             Paso.CLAVE -> {
@@ -260,8 +264,8 @@ fun PantallaAcceso(c: Contenedor, alEntrar: () -> Unit, alVerPrivacidad: () -> U
                 })
                 BotonPrincipal(if (cargando) "Entrando…" else "Entrar", ::entrar, habilitado = !cargando)
                 Column(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    TextButton(::recuperar) { Text(if (cargando) "Enviando…" else "¿Olvidaste tu contraseña?") }
-                    TextButton({ error = null; paso = Paso.METODO }) { Text("Otras formas de entrar") }
+                    BotonTexto(if (cargando) "Enviando…" else "¿Olvidaste tu contraseña?", ::recuperar)
+                    BotonTexto("Otras formas de entrar", { error = null; paso = Paso.METODO })
                 }
             }
             Paso.CREAR -> {
@@ -270,9 +274,9 @@ fun PantallaAcceso(c: Contenedor, alEntrar: () -> Unit, alVerPrivacidad: () -> U
                     Campo(password, { password = it; error = null }, "Crea una contraseña", clave = true)
                     Campo(repetir, { repetir = it; error = null }, "Repítela", clave = true, error = error)
                 }
-                Text("Al menos 10 caracteres. Mejor una frase que puedas recordar.", Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Al menos 10 caracteres. Mejor una frase que puedas recordar.", Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = ExpeditaTema.colores.grafito)
                 BotonPrincipal(if (cargando) "Creando cuenta…" else "Crear cuenta y entrar", ::crear, habilitado = !cargando)
-                TextButton({ error = null; paso = Paso.METODO }, Modifier.align(Alignment.CenterHorizontally)) { Text("Ya tengo contraseña") }
+                BotonTexto("Ya tengo contraseña", { error = null; paso = Paso.METODO }, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
             Paso.ENVIADO -> Unit
         }
@@ -311,6 +315,6 @@ fun PantallaCrearEstudio(c: Contenedor, email: String, alCrear: () -> Unit, alCa
                 }
             }, habilitado = !cargando)
         }
-        TextButton(alCambiarCuenta, Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp)) { Text("Usar otra cuenta") }
+        BotonTexto("Usar otra cuenta", alCambiarCuenta, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp))
     }
 }

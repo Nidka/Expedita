@@ -48,10 +48,7 @@ private val SECCIONES = listOf(
 fun PantallaPrivacidad() {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 48.dp)) {
-            Row(Modifier.padding(bottom = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Michi(Pose.SENTADO, Modifier.size(32.dp))
-                Text("Expedita", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-            }
+            pe.expedita.ui.tema.LogotipoExpedita(Modifier.padding(bottom = 40.dp), tamaño = 32.dp)
             Text("Aviso de privacidad", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold))
             Text(
                 "Ley N.º 29733, Ley de Protección de Datos Personales, y su reglamento.",

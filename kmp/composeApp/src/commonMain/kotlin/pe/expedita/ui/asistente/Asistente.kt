@@ -1,5 +1,8 @@
 package pe.expedita.ui.asistente
 
+import pe.expedita.ui.componentes.BotonContorno
+import pe.expedita.ui.componentes.BotonPrimario
+import pe.expedita.ui.componentes.BotonTexto
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -63,8 +66,8 @@ private fun Resultado(texto: String, etiqueta: String, expId: Id?, alLlevarAEscr
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (etiqueta == "Escrito" && alLlevarAEscritos != null) TextButton({ alLlevarAEscritos(texto, expId) }) { Text("Llevar a Escritos") }
-            TextButton({ copiar(texto); avisar("Copiado") }) { Text("Copiar") }
+            if (etiqueta == "Escrito" && alLlevarAEscritos != null) BotonTexto("Llevar a Escritos", { alLlevarAEscritos(texto, expId) })
+            BotonTexto("Copiar", { copiar(texto); avisar("Copiado") })
         }
         Card(
             Modifier.fillMaxWidth(),
@@ -73,7 +76,7 @@ private fun Resultado(texto: String, etiqueta: String, expId: Id?, alLlevarAEscr
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
             Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()).padding(20.dp)) {
-                Text(texto, style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Serif))
+                Text(texto, style = MaterialTheme.typography.bodyMedium.copy(fontFamily = pe.expedita.ui.tema.ExpeditaTema.serif))
             }
         }
     }
@@ -134,7 +137,7 @@ private fun Sugerencias() {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Button(::pedir, enabled = !cargando) { Text(if (cargando) "Revisando expedientes…" else "Pedir sugerencias") }
+        BotonContorno(if (cargando) "Revisando expedientes…" else "Pedir sugerencias", ::pedir, habilitado = !cargando)
         if (cargando) Trabajando("Revisando etapas, plazos y días sin movimiento…")
         else if (texto.isNotEmpty()) Resultado(texto, "Sugerencias", null, null)
     }
@@ -178,7 +181,7 @@ private fun Redactar(alLlevarAEscritos: ((String, Id?) -> Unit)?) {
         SelectorExpedienteCampo(d, expId, { expId = it?.id })
         Selector("Tipo de escrito", tipo, TIPOS_ESCRITO, { it }, Modifier.fillMaxWidth()) { tipo = it }
         CampoTexto(indicaciones, { indicaciones = it }, "Indicaciones (opcional)", lineas = 2, maxLineas = 5, ayuda = "Ej.: mencionar que la audiencia se frustró dos veces.")
-        Button(::redactar, enabled = !cargando) { Text(if (cargando) "Redactando…" else "Redactar borrador") }
+        BotonPrimario(if (cargando) "Redactando…" else "Redactar borrador", ::redactar, habilitado = !cargando)
         if (cargando) Trabajando("Redactando el borrador…")
         else if (texto.isNotEmpty()) Resultado(texto, "Escrito", expId, alLlevarAEscritos)
     }

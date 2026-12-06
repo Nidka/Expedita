@@ -1,5 +1,17 @@
 package pe.expedita.ui.fase2b
 
+import pe.expedita.ui.componentes.BotonDestructivo
+import pe.expedita.ui.componentes.BotonPrimario
+import pe.expedita.ui.componentes.BotonTexto
+import pe.expedita.ui.componentes.CajaCampo
+import pe.expedita.ui.componentes.EtiquetaCampo
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -46,9 +58,9 @@ import pe.expedita.ui.etiquetaExp
 import pe.expedita.ui.partes
 import pe.expedita.ui.tema.ExpeditaTema
 
-/** Color de las barras de los gráficos (`--grafico` de index.css). */
+/** Color de las barras de los gráficos: Sello, el único acento. */
 @Composable
-fun colorGrafico(): Color = if (ExpeditaTema.colores.oscuro) Color(0xFFD9707A) else Color(0xFFA8323F)
+fun colorGrafico(): Color = ExpeditaTema.colores.sello
 
 /** Campo de texto con etiqueta, ayuda y error (el `Campo` + `Input`/`Textarea` de la web). */
 @Composable
@@ -68,25 +80,34 @@ fun CampoTexto(
     teclado: KeyboardType = KeyboardType.Text,
     marcador: String? = null,
 ) {
-    OutlinedTextField(
-        value = valor,
-        onValueChange = alCambiar,
-        label = { Text(etiqueta) },
-        modifier = modifier.fillMaxWidth(),
-        enabled = habilitado,
-        isError = error != null,
-        singleLine = lineas == 1,
-        minLines = lineas,
-        maxLines = if (lineas == 1) 1 else maxOf(maxLineas, lineas),
-        visualTransformation = if (clave) PasswordVisualTransformation() else VisualTransformation.None,
-        keyboardOptions = KeyboardOptions(keyboardType = if (clave) KeyboardType.Password else teclado),
-        textStyle = MaterialTheme.typography.bodyMedium.copy(
-            fontFamily = if (serif) FontFamily.Serif else if (mono) FontFamily.Monospace else FontFamily.Default,
-        ),
-        placeholder = marcador?.let { { Text(it) } },
-        supportingText = (error ?: ayuda)?.let { { Text(it) } },
-        shape = MaterialTheme.shapes.small,
-    )
+    val interaccion = remember { MutableInteractionSource() }
+    val enfocado by interaccion.collectIsFocusedAsState()
+    val base = if (mono) ExpeditaTema.mono else if (serif) MaterialTheme.typography.bodyMedium.copy(fontFamily = ExpeditaTema.serif) else MaterialTheme.typography.bodyMedium
+    val estilo = base.copy(color = MaterialTheme.colorScheme.onSurface)
+    EtiquetaCampo(etiqueta, modifier.fillMaxWidth(), error, ayuda) {
+        CajaCampo(error = error != null, enfocado = enfocado) {
+            BasicTextField(
+                value = valor,
+                onValueChange = alCambiar,
+                modifier = Modifier.weight(1f),
+                enabled = habilitado,
+                singleLine = lineas == 1,
+                minLines = lineas,
+                maxLines = if (lineas == 1) 1 else maxOf(maxLineas, lineas),
+                visualTransformation = if (clave) PasswordVisualTransformation() else VisualTransformation.None,
+                keyboardOptions = KeyboardOptions(keyboardType = if (clave) KeyboardType.Password else teclado),
+                textStyle = estilo,
+                cursorBrush = SolidColor(ExpeditaTema.colores.sello),
+                interactionSource = interaccion,
+                decorationBox = { interno ->
+                    Box(Modifier.heightIn(min = 44.dp).padding(vertical = if (lineas == 1) 0.dp else 10.dp), contentAlignment = if (lineas == 1) Alignment.CenterStart else Alignment.TopStart) {
+                        if (valor.isEmpty() && marcador != null) Text(marcador, style = estilo, color = ExpeditaTema.colores.grafito)
+                        interno()
+                    }
+                },
+            )
+        }
+    }
 }
 
 /** Diálogo con título, descripción y botones (el `Dialog` de la web). */
@@ -124,12 +145,9 @@ fun Confirmar(
         onDismissRequest = alCancelar,
         text = { Text(texto) },
         confirmButton = {
-            Button(
-                onClick = alConfirmar,
-                colors = if (destructivo) ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error) else ButtonDefaults.buttonColors(),
-            ) { Text(etiqueta) }
+            if (destructivo) BotonDestructivo(etiqueta, alConfirmar) else BotonPrimario(etiqueta, alConfirmar)
         },
-        dismissButton = { TextButton(alCancelar) { Text("Cancelar") } },
+        dismissButton = { BotonTexto("Cancelar", alCancelar) },
     )
 }
 
@@ -176,16 +194,17 @@ fun SelectorExpedienteCampo(
             Card(
                 Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.small,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            ) {
+                colors = CardDefaults.cardColors(containerColor = ExpeditaTema.colores.hoja),
+                elevation = CardDefaults.cardElevation(0.dp),
+                border = BorderStroke(1.dp, ExpeditaTema.colores.bordeControl),
+) {
                 Row(Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(etiqueta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(etiquetaExp(elegido), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                        Text(etiquetaExp(elegido), style = ExpeditaTema.mono, maxLines = 1)
                         Text(partes(elegido), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
-                    TextButton({ alCambiar(null); busqueda = "" }) { Text("Cambiar") }
+                    BotonTexto("Cambiar", { alCambiar(null); busqueda = "" })
                 }
             }
         } else {
@@ -198,8 +217,9 @@ fun SelectorExpedienteCampo(
                 Card(
                     Modifier.fillMaxWidth().heightIn(max = 320.dp),
                     shape = MaterialTheme.shapes.small,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    colors = CardDefaults.cardColors(containerColor = ExpeditaTema.colores.hoja),
+                    elevation = CardDefaults.cardElevation(0.dp),
+                    border = BorderStroke(1.dp, ExpeditaTema.colores.linea),
                 ) {
                     if (lista.isEmpty()) {
                         Text("Sin resultados.", Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -212,7 +232,7 @@ fun SelectorExpedienteCampo(
                         ) {
                             if (!e.codigo.isNullOrEmpty()) Codigo(e.codigo!!)
                             Column(Modifier.weight(1f)) {
-                                Text(e.numero, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                                Text(e.numero, style = ExpeditaTema.mono, maxLines = 1)
                                 Text(partes(e), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }
                         }
@@ -224,17 +244,27 @@ fun SelectorExpedienteCampo(
     }
 }
 
-/** Pestañas como botones segmentados (el `role="tablist"` de la web). */
+/** Pestañas: subrayado de 2 dp en Tinta bajo la activa; las inactivas en Grafito. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun <T> Pestanas(opciones: List<T>, elegida: T, texto: (T) -> String, alElegir: (T) -> Unit, modifier: Modifier = Modifier) {
-    androidx.compose.foundation.layout.FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val x = ExpeditaTema.colores
+    androidx.compose.foundation.layout.FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
         for (o in opciones) {
-            androidx.compose.material3.FilterChip(
-                selected = o == elegida,
-                onClick = { alElegir(o) },
-                label = { Text(texto(o)) },
-            )
+            val activa = o == elegida
+            Column(
+                Modifier.heightIn(min = 44.dp).clickable { alElegir(o) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    texto(o),
+                    Modifier.padding(vertical = 10.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (activa) x.tinta else x.grafito,
+                )
+                Box(Modifier.height(2.dp).fillMaxWidth().background(if (activa) x.tinta else Color.Transparent))
+            }
         }
     }
 }

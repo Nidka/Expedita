@@ -1,5 +1,6 @@
 package pe.expedita.ui.ajustes
 
+import pe.expedita.ui.componentes.BotonContorno
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -94,7 +95,7 @@ fun PantallaAjustes(
                 EncabezadoPagina(
                     "Ajustes",
                     d.sesion.orgNombre,
-                    acciones = { OutlinedButton({ alNavegar("/primeros-pasos") }) { Text("Primeros pasos") } },
+                    acciones = { BotonContorno("Primeros pasos", { alNavegar("/primeros-pasos") }) },
                 )
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {

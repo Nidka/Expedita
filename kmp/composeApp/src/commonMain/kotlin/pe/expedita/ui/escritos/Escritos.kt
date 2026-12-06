@@ -1,5 +1,11 @@
 package pe.expedita.ui.escritos
 
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.border
+import pe.expedita.ui.componentes.BotonContorno
+import pe.expedita.ui.componentes.BotonDestructivo
+import pe.expedita.ui.componentes.BotonPrimario
+import pe.expedita.ui.componentes.BotonTexto
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -176,7 +182,7 @@ fun PantallaEscritos(
                 EncabezadoPagina(
                     titulo = "Escritos",
                     descripcion = "Elige un modelo, revisa el texto y descárgalo en Word con el membrete del estudio.",
-                    acciones = { OutlinedButton({ membreteAbierto = true }) { Text("Membrete") } },
+                    acciones = { BotonContorno("Membrete", { membreteAbierto = true }) },
                     ayuda = "escritos",
                 )
 
@@ -213,9 +219,7 @@ fun PantallaEscritos(
                                 )
                             }
                         }
-                        OutlinedButton({ editorNuevo = ModeloEscrito(titulo = "", categoria = pestana, contenido = "") }, Modifier.fillMaxWidth()) {
-                            Text(if (pestana == CategoriaModelo.ESCRITO) "Nuevo modelo" else "Nueva jurisprudencia")
-                        }
+                        BotonContorno(if (pestana == CategoriaModelo.ESCRITO) "Nuevo modelo" else "Nueva jurisprudencia", { editorNuevo = ModeloEscrito(titulo = "", categoria = pestana, contenido = "") }, Modifier.fillMaxWidth())
                     }
                 }
 
@@ -229,7 +233,7 @@ fun PantallaEscritos(
                         )
                         val m = elegido
                         if (m != null && editado) {
-                            TextButton({ aplicar(m) }) { Text("Volver al modelo") }
+                            BotonTexto("Volver al modelo", { aplicar(m) })
                         }
                         if (texto.isEmpty() && m == null) {
                             EstadoVacio(
@@ -237,7 +241,7 @@ fun PantallaEscritos(
                                 pose = Pose.LIBROS,
                                 texto = "O escribe desde cero: el texto se descarga en Word con el membrete, Arial 12 e interlineado 1.5.",
                             ) {
-                                OutlinedButton({ elegido = Elegido("vacio", "Escrito", ""); poner(" ") }) { Text("Empezar en blanco") }
+                                BotonContorno("Empezar en blanco", { elegido = Elegido("vacio", "Escrito", ""); poner(" ") })
                             }
                         } else {
                             Card(
@@ -250,45 +254,47 @@ fun PantallaEscritos(
                                     Text(m?.titulo ?: "Escrito", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium), maxLines = 1)
                                     Text(
                                         ">> derecha · ^^ centro · **negrita**",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = pe.expedita.ui.tema.ExpeditaTema.mono.fontFamily),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
-                                    androidx.compose.material3.OutlinedTextField(
-                                        value = campo,
-                                        onValueChange = { campo = it; if (it.text != texto) editado = true },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        label = { Text("Texto del escrito") },
-                                        minLines = 18,
-                                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Serif),
-                                    )
+                                    pe.expedita.ui.componentes.EtiquetaCampo("Texto del escrito", Modifier.fillMaxWidth()) {
+                                        val interaccion = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                        val enfocado by interaccion.collectIsFocusedAsState()
+                                        pe.expedita.ui.componentes.CajaCampo(enfocado = enfocado) {
+                                            androidx.compose.foundation.text.BasicTextField(
+                                                value = campo,
+                                                onValueChange = { campo = it; if (it.text != texto) editado = true },
+                                                modifier = Modifier.weight(1f).padding(vertical = 10.dp),
+                                                minLines = 18,
+                                                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = pe.expedita.ui.tema.ExpeditaTema.serif, color = MaterialTheme.colorScheme.onSurface),
+                                                cursorBrush = androidx.compose.ui.graphics.SolidColor(pe.expedita.ui.tema.ExpeditaTema.colores.sello),
+                                                interactionSource = interaccion,
+                                            )
+                                        }
+                                    }
                                 }
                             }
                             if (faltan.isNotEmpty()) {
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                                     Text("Por completar:", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     for (f in faltan) {
-                                        Text(
-                                            f,
-                                            Modifier.clip(RoundedCornerShape(6.dp)).background(pe.expedita.ui.tema.ExpeditaTema.colores.advertenciaSuave).padding(horizontal = 8.dp, vertical = 2.dp),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = pe.expedita.ui.tema.ExpeditaTema.colores.advertenciaTexto,
-                                        )
+                                        pe.expedita.ui.componentes.EstadoPlazo(pe.expedita.ui.componentes.TipoPlazo.HOY, f)
                                     }
                                 }
                             }
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(::descargarWord) { Text("Descargar Word") }
-                                OutlinedButton({
+                                BotonPrimario("Descargar Word", ::descargarWord)
+                                BotonContorno("Copiar texto", {
                                     copiar(texto.replace(Regex("(?m)^(>>|\\^\\^) "), "").replace("**", ""))
                                     avisar("Texto copiado")
-                                }) { Text("Copiar texto") }
-                                TextButton({
+                                })
+                                BotonTexto("Guardar como modelo", {
                                     editorNuevo = ModeloEscrito(
                                         titulo = if (!m?.titulo.isNullOrEmpty()) "${m!!.titulo} (copia)" else "",
                                         categoria = CategoriaModelo.ESCRITO,
                                         contenido = m?.contenido?.ifEmpty { null } ?: texto,
                                     )
-                                }) { Text("Guardar como modelo") }
+                                })
                             }
                         }
                     }
@@ -355,15 +361,15 @@ private fun ItemBiblioteca(
 ) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-            .background(if (activo) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent),
+            .background(if (activo) pe.expedita.ui.tema.ExpeditaTema.colores.sello.copy(alpha = 0.10f) else androidx.compose.ui.graphics.Color.Transparent),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).clickable(onClick = alUsar).padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(titulo, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), maxLines = 2)
             Text(detalle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (alEditar != null) TextButton(alEditar) { Text("Editar") }
-        if (alEliminar != null) TextButton(alEliminar) { Text("Eliminar", color = MaterialTheme.colorScheme.error) }
+        if (alEditar != null) BotonTexto("Editar", alEditar)
+        if (alEliminar != null) BotonDestructivo("Eliminar", alEliminar)
     }
 }
 
@@ -411,8 +417,8 @@ private fun EditorModelo(inicial: ModeloEscrito, alCerrar: () -> Unit, alGuardad
         descripcion = "Lo verá todo el estudio.",
         alCerrar = alCerrar,
         botones = {
-            TextButton(alCerrar) { Text("Cancelar") }
-            Button(::guardar, enabled = !ocupado) { Text(if (ocupado) "Guardando…" else "Guardar") }
+            BotonTexto("Cancelar", alCerrar)
+            BotonPrimario(if (ocupado) "Guardando…" else "Guardar", ::guardar, habilitado = !ocupado)
         },
     ) {
         CampoTexto(titulo, { titulo = it }, "Título", marcador = "Ej.: Pedido de embargo")
@@ -473,20 +479,20 @@ private fun EditorMembrete(puedeEditar: Boolean, alCerrar: () -> Unit) {
         descripcion = "Aparece arriba de cada página de los escritos en Word.",
         alCerrar = alCerrar,
         botones = {
-            TextButton(alCerrar) { Text("Cerrar") }
-            if (puedeEditar) Button(::guardar, enabled = !ocupado) { Text(if (ocupado) "Guardando…" else "Guardar") }
+            BotonTexto("Cerrar", alCerrar)
+            if (puedeEditar) BotonPrimario(if (ocupado) "Guardando…" else "Guardar", ::guardar, habilitado = !ocupado)
         },
     ) {
         // Vista previa
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(androidx.compose.ui.graphics.Color.White).padding(16.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(pe.expedita.ui.tema.ExpeditaTema.colores.hoja).border(1.dp, pe.expedita.ui.tema.ExpeditaTema.colores.linea, RoundedCornerShape(8.dp)).padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(titulo.ifEmpty { "Nombre del estudio" }, color = androidx.compose.ui.graphics.Color(0xFF8C1D2B), fontWeight = FontWeight.Bold)
+            Text(titulo.ifEmpty { "Nombre del estudio" }, color = pe.expedita.ui.tema.ExpeditaTema.colores.tinta, style = MaterialTheme.typography.titleLarge)
             Text(
                 detalle.ifEmpty { "Dirección · teléfono · correo" },
                 style = MaterialTheme.typography.labelSmall,
-                color = androidx.compose.ui.graphics.Color(0xFF595959),
+                color = pe.expedita.ui.tema.ExpeditaTema.colores.grafito,
             )
         }
         CampoTexto(titulo, { titulo = it }, "Nombre", habilitado = puedeEditar)

@@ -1,6 +1,7 @@
 package pe.expedita.ui.componentes
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,18 +78,19 @@ fun Semana(d: Datos, alPulsar: () -> Unit, modifier: Modifier = Modifier) {
                 dia.visitas.takeIf { it > 0 }?.let { plural(it, "visita") },
             ).joinToString(", ")
             val etiqueta = "${NOMBRES[diaSemana(dia.fecha)]} ${dia.fecha.day}${if (hoy) ", hoy" else ""}${motivo?.let { ", $it" } ?: ""}: ${descripcion.ifEmpty { "sin eventos" }}"
-            val tenue = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+            val tenue = x.grafito.copy(alpha = 0.55f)
             Column(
                 Modifier.weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (hoy) MaterialTheme.colorScheme.surface else Color.Transparent)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (hoy) x.hoja else Color.Transparent)
+                    .then(if (hoy) Modifier.border(1.dp, x.linea, RoundedCornerShape(10.dp)) else Modifier)
                     .clickable(role = Role.Button, onClick = alPulsar)
                     .semantics { contentDescription = etiqueta }
                     .padding(vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(if (hoy) "Hoy" else NOMBRES[diaSemana(dia.fecha)], style = MaterialTheme.typography.labelMedium, color = if (inhabil) tenue else MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (hoy) "Hoy" else NOMBRES[diaSemana(dia.fecha)], style = MaterialTheme.typography.labelMedium, color = if (inhabil) tenue else x.grafito)
                 Box(Modifier.size(36.dp).clip(CircleShape).background(if (hoy) MaterialTheme.colorScheme.primary else Color.Transparent), contentAlignment = Alignment.Center) {
                     Text(
                         dia.fecha.day.toString(),
@@ -97,10 +99,10 @@ fun Semana(d: Datos, alPulsar: () -> Unit, modifier: Modifier = Modifier) {
                     )
                 }
                 Row(Modifier.size(width = 40.dp, height = 6.dp), horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally)) {
-                    if (dia.vencidos > 0) Punto(MaterialTheme.colorScheme.error)
-                    if (dia.plazos > 0) Punto(x.ocre)
-                    if (dia.audiencias > 0) Punto(x.azulPj)
-                    if (dia.visitas > 0) Punto(x.exito)
+                    if (dia.vencidos > 0) Punto(x.lacre)
+                    if (dia.plazos > 0) Punto(x.ambarPunto)
+                    if (dia.audiencias > 0) Punto(x.sello)
+                    if (dia.visitas > 0) Punto(x.musgo)
                 }
             }
         }

@@ -1,11 +1,14 @@
 package pe.expedita.ui.expedientes
 
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import pe.expedita.ui.tema.ExpeditaTema
+import pe.expedita.ui.componentes.BotonContorno
+import pe.expedita.ui.componentes.BotonPrimario
+import pe.expedita.ui.componentes.BotonTexto
+import pe.expedita.ui.componentes.CampoTexto
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,16 +87,16 @@ fun EditarAccion(accion: Accion, alCerrar: () -> Unit) {
         alCerrar,
         "Los cambios quedan registrados en el historial de auditoría.",
         pie = {
-            TextButton(alCerrar) { Text("Cancelar") }
-            Button(::guardar, enabled = !guardando) { Text(if (guardando) "Guardando…" else "Guardar cambios") }
+            BotonTexto("Cancelar", alCerrar)
+            BotonPrimario(if (guardando) "Guardando…" else "Guardar cambios", ::guardar, habilitado = !guardando)
         },
     ) {
         CampoFecha(fecha, { fecha = it }, "Fecha", Modifier.fillMaxWidth())
         Selector("Tipo", tipo, TIPOS_ACCION, { it.texto }, Modifier.fillMaxWidth()) { tipo = it }
         OutlinedTextField(descripcion, { descripcion = it }, Modifier.fillMaxWidth(), label = { Text("Detalle") }, minLines = 3)
-        OutlinedTextField(responsable, { responsable = it }, Modifier.fillMaxWidth(), label = { Text("Responsable") }, singleLine = true)
-        OutlinedTextField(cargo, { cargo = it }, Modifier.fillMaxWidth(), label = { Text("N.° de cargo (opcional)") }, singleLine = true)
-        OutlinedTextField(proxima, { proxima = it }, Modifier.fillMaxWidth(), label = { Text("Próxima acción (opcional)") }, singleLine = true)
+        CampoTexto(responsable, { responsable = it }, "Responsable", Modifier.fillMaxWidth())
+        CampoTexto(cargo, { cargo = it }, "N.° de cargo (opcional)", Modifier.fillMaxWidth())
+        CampoTexto(proxima, { proxima = it }, "Próxima acción (opcional)", Modifier.fillMaxWidth())
         CampoFecha(proximaFecha, { proximaFecha = it }, "Fecha límite", Modifier.fillMaxWidth(), opcional = true)
         if (proxima.isNotBlank()) CasillaTexto(cumplida, { cumplida = it }, "La próxima acción ya se cumplió")
         error?.let { Text(it, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.error) }

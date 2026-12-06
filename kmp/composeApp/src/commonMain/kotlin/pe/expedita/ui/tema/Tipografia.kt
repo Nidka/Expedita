@@ -2,35 +2,64 @@ package pe.expedita.ui.tema
 
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.Font
 import pe.expedita.recursos.Res
-import pe.expedita.recursos.plus_jakarta_sans
+import pe.expedita.recursos.geist
+import pe.expedita.recursos.geist_mono
+import pe.expedita.recursos.newsreader
 
 /**
- * Plus Jakarta Sans (SIL OFL 1.1, ver `files/OFL-PlusJakartaSans.txt`), la misma tipografía de la web.
- * Es una fuente variable: se cargan los pesos 400 a 700 con su eje `wght`.
+ * Tipografías del design system (todas SIL OFL 1.1, licencias en `files/OFL-*.txt`), fuentes variables:
+ * - Newsreader (serif, ejes wght + opsz): logotipo y títulos de página.
+ * - Geist (sans, wght): toda la interfaz.
+ * - Geist Mono (wght): números de expediente, horas, atajos.
  */
+class FuentesExpedita(val serif: FontFamily, val sans: FontFamily, val mono: FontFamily)
+
 @Composable
-fun familiaExpedita(): FontFamily {
+fun fuentesExpedita(): FuentesExpedita {
     val pesos = listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold)
-    val fuentes = pesos.map { p -> Font(Res.font.plus_jakarta_sans, p, variationSettings = FontVariation.Settings(FontVariation.weight(p.weight))) }
-    return remember(fuentes) { FontFamily(fuentes) }
+    val serif = pesos.map { p ->
+        Font(Res.font.newsreader, p, variationSettings = FontVariation.Settings(FontVariation.weight(p.weight), FontVariation.Setting("opsz", 24f)))
+    }
+    val sans = pesos.map { p -> Font(Res.font.geist, p, variationSettings = FontVariation.Settings(FontVariation.weight(p.weight))) }
+    val mono = pesos.map { p -> Font(Res.font.geist_mono, p, variationSettings = FontVariation.Settings(FontVariation.weight(p.weight))) }
+    return remember(serif, sans, mono) { FuentesExpedita(FontFamily(serif), FontFamily(sans), FontFamily(mono)) }
 }
 
-/** Typography de Material 3 con [familia] en todos los estilos. */
-fun tipografiaExpedita(familia: FontFamily): Typography {
-    val base = Typography()
-    fun TextStyle.f() = copy(fontFamily = familia)
+/** Estilo para números de expediente, horas y atajos (Geist Mono 14 sp). */
+fun estiloMono(familia: FontFamily) = TextStyle(fontFamily = familia, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Normal)
+
+internal val LocalMono = compositionLocalOf { TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp) }
+internal val LocalSerif = compositionLocalOf<FontFamily> { FontFamily.Serif }
+
+/** Typography de Material 3 según el design system: serif en display/headline/titleLarge, Geist en el resto. */
+fun tipografiaExpedita(f: FuentesExpedita): Typography {
+    fun estilo(familia: FontFamily, tam: Int, linea: Int, peso: FontWeight = FontWeight.Normal, espacio: Double = 0.0) =
+        TextStyle(fontFamily = familia, fontSize = tam.sp, lineHeight = linea.sp, fontWeight = peso, letterSpacing = espacio.sp)
     return Typography(
-        displayLarge = base.displayLarge.f(), displayMedium = base.displayMedium.f(), displaySmall = base.displaySmall.f(),
-        headlineLarge = base.headlineLarge.f(), headlineMedium = base.headlineMedium.f(), headlineSmall = base.headlineSmall.f(),
-        titleLarge = base.titleLarge.f(), titleMedium = base.titleMedium.f(), titleSmall = base.titleSmall.f(),
-        bodyLarge = base.bodyLarge.f(), bodyMedium = base.bodyMedium.f(), bodySmall = base.bodySmall.f(),
-        labelLarge = base.labelLarge.f(), labelMedium = base.labelMedium.f(), labelSmall = base.labelSmall.f(),
+        displayLarge = estilo(f.serif, 48, 54, espacio = -0.5),
+        displayMedium = estilo(f.serif, 40, 46, espacio = -0.4),
+        displaySmall = estilo(f.serif, 36, 42, espacio = -0.3),
+        headlineLarge = estilo(f.serif, 28, 34, espacio = -0.2),
+        headlineMedium = estilo(f.serif, 26, 32, espacio = -0.2),
+        headlineSmall = estilo(f.serif, 23, 30, espacio = -0.1),
+        titleLarge = estilo(f.serif, 21, 28, FontWeight.Medium),
+        titleMedium = estilo(f.sans, 17, 24, FontWeight.Medium),
+        titleSmall = estilo(f.sans, 15, 22, FontWeight.Medium),
+        bodyLarge = estilo(f.sans, 16, 24),
+        bodyMedium = estilo(f.sans, 15, 22),
+        bodySmall = estilo(f.sans, 13, 18),
+        labelLarge = estilo(f.sans, 14, 20, FontWeight.Medium),
+        labelMedium = estilo(f.sans, 13, 18, FontWeight.Medium),
+        labelSmall = estilo(f.sans, 12, 16, FontWeight.Medium),
     )
 }

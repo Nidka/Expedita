@@ -1,5 +1,8 @@
 package pe.expedita.ui.ajustes
 
+import pe.expedita.ui.componentes.BotonContorno
+import pe.expedita.ui.componentes.BotonPrimario
+import pe.expedita.ui.componentes.BotonTexto
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -166,7 +169,7 @@ internal fun PestanaImportar() {
         )
         Text("1. Archivo de Excel (.xlsx)", style = MaterialTheme.typography.labelLarge)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(::elegirArchivo, enabled = seleccionarArchivoDisponible) { Text("Elegir archivo") }
+            BotonContorno("Elegir archivo", ::elegirArchivo, habilitado = seleccionarArchivoDisponible)
             Text(
                 archivo?.nombre ?: if (seleccionarArchivoDisponible) "Ningún archivo" else "Elegir archivos aún no está disponible en esta plataforma.",
                 style = MaterialTheme.typography.bodySmall,
@@ -185,7 +188,7 @@ internal fun PestanaImportar() {
             ) { actualizada = it; resultado = null }
             Text("Aporta los datos más recientes de cada expediente.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextButton(::elegirOtro) { Text("¿La hoja actualizada está en otro archivo?") }
+                BotonTexto("¿La hoja actualizada está en otro archivo?", ::elegirOtro)
                 if (otro != null) Text(otro!!.nombre, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -193,7 +196,7 @@ internal fun PestanaImportar() {
         if (error != null) Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
 
         if (hojas.isNotEmpty() && r == null) {
-            OutlinedButton(::revisar, enabled = !trabajando && principal.isNotEmpty()) { Text(if (trabajando) "Leyendo…" else "3. Revisar antes de importar") }
+            BotonContorno(if (trabajando) "Leyendo…" else "3. Revisar antes de importar", ::revisar, habilitado = !trabajando && principal.isNotEmpty())
         }
 
         if (r != null) {
@@ -251,8 +254,8 @@ internal fun PestanaImportar() {
                 }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(::confirmar, enabled = !trabajando) { Text(if (trabajando) "Importando…" else "Importar ${plural(total, "expediente", "expedientes")}") }
-                TextButton({ resultado = null }) { Text("Volver") }
+                BotonPrimario(if (trabajando) "Importando…" else "Importar ${plural(total, "expediente", "expedientes")}", ::confirmar, habilitado = !trabajando)
+                BotonTexto("Volver", { resultado = null })
             }
         }
     }

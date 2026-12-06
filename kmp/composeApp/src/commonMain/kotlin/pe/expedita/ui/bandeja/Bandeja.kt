@@ -15,17 +15,27 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+
 import androidx.compose.material3.OutlinedTextField
+import pe.expedita.ui.componentes.BotonContorno
+import pe.expedita.ui.componentes.BotonPrimario
+import pe.expedita.ui.componentes.BotonTexto
+import pe.expedita.ui.componentes.CampoTexto
+import pe.expedita.ui.componentes.EstadoPlazo
+import pe.expedita.ui.componentes.FilaPlazo
+import pe.expedita.ui.componentes.TipoPlazo
+import pe.expedita.ui.fechaCorta
+import pe.expedita.ui.plural
+import pe.expedita.ui.tema.Iconos
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -149,7 +159,7 @@ fun PantallaBandeja(abrirNueva: Boolean, alAbrir: (String) -> Unit, alRegistrar:
                     EncabezadoPagina(
                         "Notificaciones",
                         "Avisos del SINOE y de los juzgados, con el plazo calculado en días hábiles.",
-                        acciones = { Button({ nueva = true }) { Text("Nueva notificación") } },
+                        acciones = { BotonPrimario("Nueva notificación", { nueva = true }) },
                         ayuda = "notificaciones",
                     )
                     if (sinoe != null && sinoe.configurado) {
@@ -158,10 +168,10 @@ fun PantallaBandeja(abrirNueva: Boolean, alAbrir: (String) -> Unit, alRegistrar:
                             Text(
                                 "Correo del SINOE: " + if (sinoe.revisando) "revisando…" else if (u != null) "revisado a las ${sinoe.horaLima(u)}" else "pendiente de revisar",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = ExpeditaTema.colores.grafito,
                             )
                             sinoe.error?.let { Text("· $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-                            TextButton({ scope.launch { sinoe.revisar(true) } }, enabled = !sinoe.revisando) { Text("Revisar ahora") }
+                            BotonTexto("Revisar ahora", { scope.launch { sinoe.revisar(true) } }, habilitado = !sinoe.revisando)
                         }
                     }
                     PrimaryTabRow(pestana, containerColor = MaterialTheme.colorScheme.background) {
@@ -176,13 +186,13 @@ fun PantallaBandeja(abrirNueva: Boolean, alAbrir: (String) -> Unit, alRegistrar:
                                 "No hay notificaciones pendientes",
                                 Pose.LIBROS,
                                 texto = "Cuando llegue un aviso del SINOE, pégalo aquí y calculamos el plazo.",
-                                accion = { OutlinedButton({ nueva = true }) { Text("Registrar una notificación") } },
+                                accion = { BotonContorno("Registrar una notificación", { nueva = true }) },
                             )
                         } else {
                             EstadoVacio("Aún no hay notificaciones atendidas")
                         }
                     } else {
-                        Lista {
+                        ListaPlazos {
                             for (n in items) {
                                 FilaNotificacion(
                                     n, d, estado,
@@ -192,7 +202,6 @@ fun PantallaBandeja(abrirNueva: Boolean, alAbrir: (String) -> Unit, alRegistrar:
                                     alAtendida = { marcarAtendida(n.id) },
                                     alReabrir = { cambiarEstado(n.id, false) },
                                 )
-                                Separador()
                             }
                         }
                     }
@@ -217,72 +226,39 @@ private fun FilaNotificacion(
     alAtendida: () -> Unit,
     alReabrir: () -> Unit,
 ) {
-    val amplio = LocalAnchoAmplio.current
+    val compacta = !LocalAnchoAmplio.current
     val restantes = n.vencimiento?.let { d.calendario.habilesEntre(d.hoy, it) }
     val exp = n.expedienteId?.let { d.expPorId[it] }
-    val sev = when {
-        estado == EstadoNotificacion.ATENDIDA -> Severidad.INFO
-        restantes == null -> Severidad.PROXIMO
-        restantes < 0 -> Severidad.VENCIDO
-        restantes <= 3 -> Severidad.URGENTE
-        else -> Severidad.PROXIMO
+    val (tipo, textoEstado) = when {
+        estado == EstadoNotificacion.ATENDIDA -> TipoPlazo.CUMPLIDO to "Atendida"
+        n.vencimiento == null || restantes == null -> TipoPlazo.PROXIMO to "Sin plazo definido"
+        restantes < 0 -> TipoPlazo.VENCIDO to "Vencido hace ${plural(-restantes, "día hábil", "días hábiles")}"
+        n.vencimiento == d.hoy -> TipoPlazo.HOY to "Vence hoy"
+        else -> TipoPlazo.PROXIMO to "${fechaCorta(n.vencimiento!!)} · faltan ${plural(restantes, "día hábil", "días hábiles")}"
     }
-    val color = when (sev) {
-        Severidad.VENCIDO -> MaterialTheme.colorScheme.error
-        Severidad.URGENTE -> ExpeditaTema.colores.advertencia
-        Severidad.PROXIMO -> MaterialTheme.colorScheme.primary
-        Severidad.INFO -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-    }
-    val vence: @Composable () -> Unit = {
-        val v = n.vencimiento
-        if (estado == EstadoNotificacion.PENDIENTE && v != null && restantes != null) Vence(v, d.hoy, restantes)
-    }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.padding(top = 7.dp).size(8.dp).clip(CircleShape).background(color))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (!amplio && n.vencimiento != null) vence()
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(n.asunto, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
-                if (n.origen == pe.expedita.domain.OrigenNotificacion.GMAIL) {
-                    Text(
-                        "SINOE",
-                        Modifier.clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 6.dp, vertical = 1.dp),
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (exp != null) {
-                    Text(
-                        etiquetaExp(exp),
-                        Modifier.clickable { alAbrir(exp.id) },
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                } else {
-                    Mono(n.numero)
-                }
-                Text(
-                    " · notificada ${fecha(n.recibido)}${if (n.casilla) " por casilla" else ""}" +
-                        if (estado == EstadoNotificacion.ATENDIDA && n.atendidaEn != null) " · atendida ${fecha(n.atendidaEn)}" else "",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (!n.resumen.isNullOrEmpty()) Text(n.resumen!!, Modifier.widthIn(max = 640.dp).padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium)
-            FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val origen = if (n.origen == pe.expedita.domain.OrigenNotificacion.GMAIL) "SINOE · " else ""
+    val notificada = "${origen}notificada ${fecha(n.recibido)}${if (n.casilla) " por casilla" else ""}" +
+        (if (estado == EstadoNotificacion.ATENDIDA && n.atendidaEn != null) " · atendida ${fecha(n.atendidaEn)}" else "") +
+        (if (!n.resumen.isNullOrEmpty()) " · ${n.resumen}" else "")
+    FilaPlazo(
+        tipo = tipo,
+        textoEstado = textoEstado,
+        titulo = n.asunto,
+        expediente = if (exp != null) etiquetaExp(exp) else n.numero,
+        juzgado = notificada,
+        alPulsar = exp?.let { e -> { alAbrir(e.id) } },
+        acciones = {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (estado == EstadoNotificacion.PENDIENTE) {
-                    if (n.vencimiento == null) OutlinedButton(alDefinir) { Text("Definir plazo") }
-                    Button(alRegistrar) { Text("Registrar acción") }
-                    OutlinedButton(alAtendida) { Text("Atendida") }
+                    if (n.vencimiento == null) BotonContorno("Definir plazo", alDefinir)
+                    BotonContorno("Registrar acción", alRegistrar)
+                    BotonContorno("Atendida", alAtendida, icono = Iconos.Check)
                 } else {
-                    TextButton(alReabrir) { Text("Reabrir") }
+                    BotonTexto("Reabrir", alReabrir)
                 }
             }
-        }
-        if (amplio && n.vencimiento != null) vence()
-    }
+        },
+    )
 }
 
 // ---------- Nueva notificación ----------
@@ -412,29 +388,24 @@ fun NuevaNotificacion(alCerrar: () -> Unit) {
         alCerrar,
         "Pega el correo del SINOE o del juzgado. Nada se guarda hasta que lo confirmes.",
         pie = {
-            TextButton(alCerrar) { Text("Cancelar") }
-            Button(::guardar, enabled = !guardando && num != null && asunto.isNotBlank()) { Text(if (guardando) "Guardando…" else "Guardar notificación") }
+            BotonTexto("Cancelar", alCerrar)
+            BotonPrimario(if (guardando) "Guardando…" else "Guardar notificación", ::guardar, habilitado = !guardando && num != null && asunto.isNotBlank())
         },
     ) {
         OutlinedTextField(texto, { texto = it }, Modifier.fillMaxWidth(), label = { Text("Texto del correo (opcional)") }, minLines = 4, maxLines = 8)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(::extraer) { Text("Extraer datos") }
-            OutlinedButton(::analizar, enabled = !analizando) { Text(if (analizando) "Analizando…" else "Analizar con Claude") }
-            OutlinedButton({ seleccionarArchivo(".pdf,application/pdf", ::analizarPdf) }, enabled = !analizando && seleccionarArchivoDisponible) { Text("Leer PDF de la resolución") }
+            BotonContorno("Extraer datos", ::extraer)
+            BotonContorno(if (analizando) "Analizando…" else "Analizar con Claude", ::analizar, habilitado = !analizando)
+            BotonContorno("Leer PDF de la resolución", { seleccionarArchivo(".pdf,application/pdf", ::analizarPdf) }, habilitado = !analizando && seleccionarArchivoDisponible)
         }
-        OutlinedTextField(
-            numero, { numero = it }, Modifier.fillMaxWidth(),
-            label = { Text("N.° de expediente") },
-            supportingText = {
-                Text(
-                    if (num != null) (if (existente != null) "Existe: ${etiquetaExp(existente)}" else "Nuevo · vía ${VIAS[via]?.nombre}")
-                    else "Formato 00000-0000-0-0000-XX-XX-00",
-                )
-            },
-            singleLine = true,
+        CampoTexto(
+            numero, { numero = it }, "N.° de expediente", Modifier.fillMaxWidth(),
+            ayuda = if (num != null) (if (existente != null) "Existe: ${etiquetaExp(existente)}" else "Nuevo · vía ${VIAS[via]?.nombre}")
+            else "Formato 00000-0000-0-0000-XX-XX-00",
+            mono = true,
         )
         CampoFecha(recibido, { recibido = it }, "Fecha de notificación", Modifier.fillMaxWidth(), maximo = d.hoy)
-        OutlinedTextField(asunto, { asunto = it }, Modifier.fillMaxWidth(), label = { Text("Asunto") }, singleLine = true)
+        CampoTexto(asunto, { asunto = it }, "Asunto", Modifier.fillMaxWidth())
         CasillaTexto(casilla, { casilla = it }, "Notificada por casilla electrónica (surte efecto al 2.º día hábil)")
         Selector("Acto a cumplir", actoId, listOf("") + actos.map { it.id }, { id -> if (id.isEmpty()) "Sin plazo del catálogo" else actos.firstOrNull { it.id == id }?.let(::textoActo) ?: id }, Modifier.fillMaxWidth()) { actoId = it }
         if (computo != null) {
@@ -498,8 +469,8 @@ fun DefinirPlazo(notificacion: Notificacion, alCerrar: () -> Unit) {
         alCerrar,
         "${notificacion.asunto} · notificada el ${notificacion.recibido}",
         pie = {
-            TextButton(alCerrar) { Text("Cancelar") }
-            Button(::guardar, enabled = !guardando && (actoId.isNotEmpty() || manual != null)) { Text(if (guardando) "Guardando…" else "Guardar plazo") }
+            BotonTexto("Cancelar", alCerrar)
+            BotonPrimario(if (guardando) "Guardando…" else "Guardar plazo", ::guardar, habilitado = !guardando && (actoId.isNotEmpty() || manual != null))
         },
     ) {
         Selector("Acto a cumplir", actoId, listOf("") + actos.map { it.id }, { id -> if (id.isEmpty()) "Sin plazo del catálogo" else actos.firstOrNull { it.id == id }?.let { a -> "${a.nombre} — ${a.dias} ${if (a.unidad == UnidadPlazo.NATURALES) "naturales" else "hábiles"}" } ?: id }, Modifier.fillMaxWidth()) { actoId = it }
@@ -507,7 +478,7 @@ fun DefinirPlazo(notificacion: Notificacion, alCerrar: () -> Unit) {
         if (computo != null) Text(computo.detalle, style = MaterialTheme.typography.bodyMedium)
         CampoFecha(manual, { manual = it }, "Vencimiento fijado por la resolución", Modifier.fillMaxWidth(), ayuda = "Solo si la resolución fija un plazo propio; reemplaza al cálculo.", opcional = true)
         if (!notificacion.texto.isNullOrEmpty()) {
-            TextButton({ verTexto = !verTexto }) { Text(if (verTexto) "Ocultar el texto del aviso" else "Ver el texto del aviso") }
+            BotonTexto(if (verTexto) "Ocultar el texto del aviso" else "Ver el texto del aviso", { verTexto = !verTexto })
             if (verTexto) {
                 Text(
                     notificacion.texto!!,
@@ -517,4 +488,10 @@ fun DefinirPlazo(notificacion: Notificacion, alCerrar: () -> Unit) {
             }
         }
     }
+}
+
+/** En escritorio las filas se agrupan en una lista con borde; en celular cada plazo es su tarjeta. */
+@Composable
+private fun ListaPlazos(contenido: @Composable () -> Unit) {
+    if (LocalAnchoAmplio.current) Lista { contenido() } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { contenido() }
 }

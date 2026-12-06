@@ -1,5 +1,6 @@
 package pe.expedita.ui.ajustes
 
+import pe.expedita.ui.componentes.BotonPrimario
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -83,7 +84,7 @@ internal fun PestanaPlazos() {
                     mono = true,
                     ayuda = "Uno por línea, formato AAAA-MM-DD. Ej.: días no laborables del Poder Judicial o de la corte.",
                 )
-                Button(::guardar) { Text("Guardar") }
+                BotonPrimario("Guardar", ::guardar)
             }
         },
         {

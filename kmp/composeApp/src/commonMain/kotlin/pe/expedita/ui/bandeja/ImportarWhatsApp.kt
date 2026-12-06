@@ -10,15 +10,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
-import androidx.compose.material3.Button
+import androidx.compose.foundation.border
+import pe.expedita.ui.componentes.BotonContorno
+import pe.expedita.ui.componentes.BotonPrimario
+import pe.expedita.ui.componentes.BotonTexto
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import pe.expedita.ui.plataforma.seleccionarArchivo
 import pe.expedita.ui.plataforma.seleccionarArchivoDisponible
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -200,11 +201,11 @@ fun ImportarWhatsApp(alCerrar: () -> Unit) {
         alCerrar,
         "En el grupo del estudio: menú ⋮ → Más → Exportar chat → Sin archivos. Pega aquí el texto o sube el archivo .txt. Claude propone una acción por mensaje y tú eliges cuáles registrar.",
         pie = {
-            TextButton(if (ps != null) ({ propuestas = null }) else alCerrar) { Text(if (ps != null) "Volver" else "Cancelar") }
+            BotonTexto(if (ps != null) "Volver" else "Cancelar", if (ps != null) ({ propuestas = null }) else alCerrar)
             if (ps != null) {
-                Button(::registrar, enabled = !trabajando && marcadas > 0) { Text(if (trabajando) "Registrando…" else "Registrar ${plural(marcadas, "acción", "acciones")}") }
+                BotonPrimario(if (trabajando) "Registrando…" else "Registrar ${plural(marcadas, "acción", "acciones")}", ::registrar, habilitado = !trabajando && marcadas > 0)
             } else {
-                Button(::interpretar, enabled = !trabajando && candidatos.isNotEmpty()) { Text(if (trabajando) "Claude está leyendo…" else "Proponer acciones") }
+                BotonPrimario(if (trabajando) "Claude está leyendo…" else "Proponer acciones", ::interpretar, habilitado = !trabajando && candidatos.isNotEmpty())
             }
         },
     ) {
@@ -218,7 +219,8 @@ fun ImportarWhatsApp(alCerrar: () -> Unit) {
                 minLines = 5,
                 maxLines = 10,
             )
-            OutlinedButton(
+            BotonContorno(
+                if (seleccionarArchivoDisponible) "Subir el chat exportado (.txt)" else "Subir archivos aún no está disponible en esta plataforma.",
                 {
                     seleccionarArchivo(".txt,text/plain") { _, bytes ->
                         texto = bytes.decodeToString()
@@ -226,8 +228,8 @@ fun ImportarWhatsApp(alCerrar: () -> Unit) {
                         autores = null
                     }
                 },
-                enabled = seleccionarArchivoDisponible,
-            ) { Text(if (seleccionarArchivoDisponible) "Subir el chat exportado (.txt)" else "Subir archivos aún no está disponible en esta plataforma.") }
+                habilitado = seleccionarArchivoDisponible,
+            )
             if (mensajes.isNotEmpty()) {
                 CampoFecha(desde, { desde = it }, "Mensajes desde", Modifier.fillMaxWidth(), maximo = d.hoy)
                 Text("Quién los escribió", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium))
@@ -244,19 +246,19 @@ fun ImportarWhatsApp(alCerrar: () -> Unit) {
                         (if (candidatos.size > MAX_POR_LOTE) " (se procesan los últimos $MAX_POR_LOTE)" else "") +
                         ". Los ya registrados desde este dispositivo se omiten.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = ExpeditaTema.colores.grafito,
                 )
             }
         } else if (ps.isEmpty()) {
             Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Michi(Pose.PENSANDO, Modifier.size(80.dp))
-                Text("Claude no encontró acciones de impulso en esos mensajes.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Claude no encontró acciones de impulso en esos mensajes.", style = MaterialTheme.typography.bodyMedium, color = ExpeditaTema.colores.grafito)
             }
         } else {
             for (pr in ps) {
                 val p = pr.p
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)).padding(12.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(ExpeditaTema.colores.hoja).border(1.dp, ExpeditaTema.colores.linea, RoundedCornerShape(12.dp)).padding(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Checkbox(pr.marcada && pr.expediente != null, { pr.marcada = it }, enabled = pr.expediente != null)
@@ -266,7 +268,7 @@ fun ImportarWhatsApp(alCerrar: () -> Unit) {
                         Text(
                             "${pr.mensaje.autor} · ${fecha(p.fecha ?: pr.mensaje.fecha)}${p.cargo?.let { " · cargo $it" } ?: ""}${p.proxima?.let { " · próximo: $it" } ?: ""}",
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = ExpeditaTema.colores.grafito,
                         )
                         if (p.duda != null || pr.expediente == null) {
                             Text(
@@ -275,11 +277,11 @@ fun ImportarWhatsApp(alCerrar: () -> Unit) {
                                 color = ExpeditaTema.colores.advertenciaTexto,
                             )
                         }
-                        Text("«${pr.mensaje.texto.take(160)}»", style = MaterialTheme.typography.labelMedium.copy(fontStyle = FontStyle.Italic), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("«${pr.mensaje.texto.take(160)}»", style = MaterialTheme.typography.labelMedium.copy(fontStyle = FontStyle.Italic), color = ExpeditaTema.colores.grafito)
                     }
                 }
             }
         }
-        error?.let { Text(it, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.error) }
+        error?.let { Text(it, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = ExpeditaTema.colores.lacre) }
     }
 }

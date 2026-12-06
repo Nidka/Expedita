@@ -1,10 +1,13 @@
 package pe.expedita.ui.agenda
 
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import pe.expedita.ui.tema.ExpeditaTema
+import pe.expedita.ui.componentes.BotonContorno
+import pe.expedita.ui.componentes.BotonPrimario
+import pe.expedita.ui.componentes.BotonTexto
+import pe.expedita.ui.componentes.CampoTexto
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -104,8 +107,8 @@ fun DialogoAudiencia(alCerrar: () -> Unit, expedienteId: String? = null, existen
         alCerrar,
         "Aparecerá en el calendario y en «Qué toca hoy» desde 7 días antes.",
         pie = {
-            TextButton(alCerrar) { Text("Cancelar") }
-            Button(::guardar, enabled = !guardando) { Text(if (guardando) "Guardando…" else "Guardar") }
+            BotonTexto("Cancelar", alCerrar)
+            BotonPrimario(if (guardando) "Guardando…" else "Guardar", ::guardar, habilitado = !guardando)
         },
     ) {
         SelectorExpediente(exp, { exp = it; errorExp = null }, Modifier.fillMaxWidth(), error = errorExp)
@@ -116,9 +119,9 @@ fun DialogoAudiencia(alCerrar: () -> Unit, expedienteId: String? = null, existen
         ) { modalidad = it }
         CampoFecha(fecha, { fecha = it }, "Fecha", Modifier.fillMaxWidth())
         CampoHora(hora, { hora = it }, Modifier.fillMaxWidth(), error = errorHora)
-        OutlinedTextField(lugar, { lugar = it }, Modifier.fillMaxWidth(), label = { Text("Sala o enlace (opcional)") }, singleLine = true)
-        OutlinedTextField(responsable, { responsable = it }, Modifier.fillMaxWidth(), label = { Text("Abogado responsable (opcional)") }, singleLine = true)
-        OutlinedTextField(resolucion, { resolucion = it }, Modifier.fillMaxWidth(), label = { Text("Resolución que la programa (opcional)") }, singleLine = true)
+        CampoTexto(lugar, { lugar = it }, "Sala o enlace (opcional)", Modifier.fillMaxWidth())
+        CampoTexto(responsable, { responsable = it }, "Abogado responsable (opcional)", Modifier.fillMaxWidth())
+        CampoTexto(resolucion, { resolucion = it }, "Resolución que la programa (opcional)", Modifier.fillMaxWidth())
         Selector(
             "Estado", estado, EstadoAudiencia.entries,
             { it.valor.replaceFirstChar { c -> c.uppercase() } }, Modifier.fillMaxWidth(),

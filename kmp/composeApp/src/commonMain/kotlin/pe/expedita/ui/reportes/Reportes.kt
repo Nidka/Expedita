@@ -1,5 +1,6 @@
 package pe.expedita.ui.reportes
 
+import pe.expedita.ui.componentes.BotonContorno
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -110,7 +111,7 @@ fun PantallaReportes() {
                 EncabezadoPagina(
                     "Reportes",
                     "Del ${fecha(rango.desde)} al ${fecha(rango.hasta)}",
-                    acciones = { OutlinedButton(::exportar, enabled = r.acciones.isNotEmpty()) { Text("Exportar CSV") } },
+                    acciones = { BotonContorno("Exportar CSV", ::exportar, habilitado = r.acciones.isNotEmpty()) },
                     ayuda = "reportes",
                 )
 

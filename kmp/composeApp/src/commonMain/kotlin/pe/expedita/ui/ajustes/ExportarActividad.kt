@@ -1,5 +1,6 @@
 package pe.expedita.ui.ajustes
 
+import pe.expedita.ui.componentes.BotonContorno
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -101,8 +102,8 @@ internal fun PestanaExportar() {
     Tarjeta {
         TituloTarjeta("Exportar", "Archivos CSV que abren en Excel o se suben a Google Sheets. Además hay respaldo automático cada noche.")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(::exportarAcciones) { Text("Acciones (.csv)") }
-            OutlinedButton(::exportarExpedientes) { Text("Expedientes (.csv)") }
+            BotonContorno("Acciones (.csv)", ::exportarAcciones)
+            BotonContorno("Expedientes (.csv)", ::exportarExpedientes)
         }
     }
 }

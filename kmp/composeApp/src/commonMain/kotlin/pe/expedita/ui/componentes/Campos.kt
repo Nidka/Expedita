@@ -1,6 +1,17 @@
 package pe.expedita.ui.componentes
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.SolidColor
+import pe.expedita.ui.tema.ExpeditaTema
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -74,22 +86,21 @@ fun CampoFecha(
     habilitado: Boolean = true,
 ) {
     var abierto by remember { mutableStateOf(false) }
-    Box(modifier) {
-        OutlinedTextField(
-            value = valor?.let { fecha(it) } ?: "",
-            onValueChange = {},
-            readOnly = true,
-            enabled = habilitado,
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(if (opcional) "$etiqueta (opcional)" else etiqueta) },
-            placeholder = { Text("Elegir fecha") },
-            trailingIcon = { Icon(Iconos.Agenda, contentDescription = null) },
-            isError = error != null,
-            supportingText = (error ?: ayuda)?.let { { Text(it) } },
-        )
-        if (habilitado) {
-            Box(Modifier.matchParentSize().clickable(role = Role.Button, onClickLabel = "Elegir fecha: $etiqueta") { abierto = true })
+    EtiquetaCampo(if (opcional) "$etiqueta (opcional)" else etiqueta, modifier, error, ayuda) {
+        CajaCampo(
+            error = error != null,
+            enfocado = false,
+            modifier = Modifier.clickable(enabled = habilitado, role = Role.Button, onClickLabel = "Elegir fecha: $etiqueta") { abierto = true },
+        ) {
+            val x = ExpeditaTema.colores
+            Text(
+                valor?.let { fecha(it) } ?: "Elegir fecha",
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (valor != null) MaterialTheme.colorScheme.onSurface else x.grafito,
+                maxLines = 1,
+            )
+            Icon(Iconos.Agenda, contentDescription = null, tint = x.grafito, modifier = Modifier.size(18.dp))
         }
     }
     if (abierto) {
@@ -163,19 +174,18 @@ fun CampoHora(
     error: String? = null,
 ) {
     var abierto by remember { mutableStateOf(false) }
-    OutlinedTextField(
+    CampoTexto(
         valor,
         { t -> alCambiar(t.filter { it.isDigit() || it == ':' }.take(5)) },
+        etiqueta,
         modifier,
-        label = { Text(etiqueta) },
-        placeholder = { Text("HH:MM") },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        trailingIcon = {
-            IconButton({ abierto = true }) { Icon(Iconos.Posponer, contentDescription = "Elegir hora") }
+        placeholder = "HH:MM",
+        teclado = KeyboardType.Number,
+        error = error,
+        mono = true,
+        final = {
+            IconButton({ abierto = true }, Modifier.size(32.dp)) { Icon(Iconos.Posponer, contentDescription = "Elegir hora", Modifier.size(18.dp)) }
         },
-        isError = error != null,
-        supportingText = error?.let { { Text(it) } },
     )
     if (abierto) {
         val partes = valor.split(":")
@@ -235,11 +245,13 @@ fun DialogoForm(
     Dialog(onDismissRequest = alCerrar, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             Modifier.padding(12.dp).widthIn(max = 680.dp).fillMaxWidth(),
-            shape = MaterialTheme.shapes.extraLarge,
-            tonalElevation = 3.dp,
+            shape = MaterialTheme.shapes.large,
+            color = ExpeditaTema.colores.hoja,
+            tonalElevation = 0.dp,
+            border = BorderStroke(1.dp, ExpeditaTema.colores.linea),
         ) {
             Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(titulo, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold))
+                Text(titulo, style = MaterialTheme.typography.titleLarge)
                 if (descripcion != null) {
                     Text(descripcion, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -248,7 +260,7 @@ fun DialogoForm(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                     content = contenido,
                 )
-                HorizontalDivider()
+                HorizontalDivider(color = ExpeditaTema.colores.linea)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically, content = pie)
             }
         }
@@ -278,16 +290,7 @@ fun SelectorExpediente(
                 TextButton({ alCambiar(null); q = "" }) { Text("Cambiar") }
             }
         } else {
-            OutlinedTextField(
-                q,
-                { q = it },
-                Modifier.fillMaxWidth(),
-                label = { Text("Expediente") },
-                placeholder = { Text("Busca por código (LA-04), número o cliente") },
-                singleLine = true,
-                isError = error != null,
-                supportingText = error?.let { { Text(it) } },
-            )
+            CampoTexto(q, { q = it }, "Expediente", Modifier.fillMaxWidth(), placeholder = "Busca por código (LA-04), número o cliente", error = error)
             val t = q.trim().lowercase()
             if (t.isNotEmpty()) {
                 val res: List<Expediente> = d.expedientes.filter {
@@ -303,6 +306,85 @@ fun SelectorExpediente(
                     HorizontalDivider()
                 }
             }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Campos del design system: alto 44 dp, fondo Hoja, borde Borde de control, foco 1.5 dp Sello, etiqueta arriba 13 sp/500.
+// ---------------------------------------------------------------------------------------------
+
+/** Etiqueta arriba, el campo y debajo el error (Lacre) o la ayuda (Grafito). */
+@Composable
+fun EtiquetaCampo(etiqueta: String, modifier: Modifier = Modifier, error: String? = null, ayuda: String? = null, campo: @Composable () -> Unit) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(etiqueta, style = MaterialTheme.typography.labelMedium, color = ExpeditaTema.colores.textoCuerpo)
+        campo()
+        val pie = error ?: ayuda
+        if (pie != null) {
+            Text(pie, style = MaterialTheme.typography.bodySmall, color = if (error != null) ExpeditaTema.colores.lacre else ExpeditaTema.colores.grafito)
+        }
+    }
+}
+
+/** Marco de un campo: 44 dp de alto, radio 8, borde según estado (normal / foco / error). */
+@Composable
+fun CajaCampo(modifier: Modifier = Modifier, error: Boolean = false, enfocado: Boolean = false, contenido: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    val x = ExpeditaTema.colores
+    val borde = when {
+        error -> BorderStroke(1.5.dp, x.lacre)
+        enfocado -> BorderStroke(1.5.dp, x.sello)
+        else -> BorderStroke(1.dp, x.bordeControl)
+    }
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 44.dp).clip(MaterialTheme.shapes.small).background(x.hoja)
+            .border(borde, MaterialTheme.shapes.small).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        content = contenido,
+    )
+}
+
+/** Campo de texto de una línea con el estilo del design system. [mono] usa Geist Mono; [final] es un slot a la derecha. */
+@Composable
+fun CampoTexto(
+    valor: String,
+    alCambiar: (String) -> Unit,
+    etiqueta: String,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    error: String? = null,
+    ayuda: String? = null,
+    teclado: KeyboardType = KeyboardType.Text,
+    mono: Boolean = false,
+    habilitado: Boolean = true,
+    final: @Composable (() -> Unit)? = null,
+) {
+    val interaccion = remember { MutableInteractionSource() }
+    val enfocado by interaccion.collectIsFocusedAsState()
+    val estilo = (if (mono) ExpeditaTema.mono else MaterialTheme.typography.bodyMedium).copy(color = MaterialTheme.colorScheme.onSurface)
+    EtiquetaCampo(etiqueta, modifier, error, ayuda) {
+        CajaCampo(error = error != null, enfocado = enfocado) {
+            BasicTextField(
+                valor,
+                alCambiar,
+                Modifier.weight(1f),
+                enabled = habilitado,
+                singleLine = true,
+                textStyle = estilo,
+                cursorBrush = SolidColor(ExpeditaTema.colores.sello),
+                keyboardOptions = KeyboardOptions(keyboardType = teclado),
+                interactionSource = interaccion,
+                decorationBox = { interno ->
+                    Box(Modifier.heightIn(min = 44.dp), contentAlignment = Alignment.CenterStart) {
+                        if (valor.isEmpty() && placeholder != null) {
+                            Text(placeholder, style = estilo, color = ExpeditaTema.colores.grafito, maxLines = 1)
+                        }
+                        interno()
+                    }
+                },
+            )
+            final?.invoke()
         }
     }
 }

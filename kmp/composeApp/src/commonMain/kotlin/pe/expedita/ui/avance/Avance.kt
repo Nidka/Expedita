@@ -112,7 +112,7 @@ private fun Contenido(a: AvanceCliente) {
         Text(a.estudio, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Avance de su expediente", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold))
-            Text(a.numero, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium, fontFamily = FontFamily.Monospace))
+            Text(a.numero, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium, fontFamily = pe.expedita.ui.tema.ExpeditaTema.mono.fontFamily))
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (!a.cliente.isNullOrEmpty()) Dato("Cliente", a.cliente!!)

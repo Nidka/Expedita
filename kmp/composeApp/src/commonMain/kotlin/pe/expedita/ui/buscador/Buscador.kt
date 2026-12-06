@@ -11,7 +11,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import pe.expedita.ui.componentes.CampoTexto
+import pe.expedita.ui.tema.ExpeditaTema
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -84,18 +91,26 @@ fun Buscador(alCerrar: () -> Unit, destinos: List<DestinoBusqueda>, alIr: (Any) 
     }
 
     Dialog(onDismissRequest = alCerrar, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.padding(12.dp).widthIn(max = 640.dp).fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, tonalElevation = 3.dp) {
+        Surface(
+            Modifier.padding(12.dp).widthIn(max = 640.dp).fillMaxWidth().onPreviewKeyEvent { ev ->
+                // Esc cierra la búsqueda aunque el foco esté en el campo de texto
+                if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) { alCerrar(); true } else false
+            },
+            shape = MaterialTheme.shapes.large,
+            color = ExpeditaTema.colores.hoja,
+            tonalElevation = 0.dp,
+            border = BorderStroke(1.dp, ExpeditaTema.colores.linea),
+        ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    q, { q = it },
+                CampoTexto(
+                    q, { q = it }, "Buscar",
                     Modifier.fillMaxWidth().focusRequester(foco),
-                    placeholder = { Text("Código, número, cliente o sección…") },
-                    singleLine = true,
+                    placeholder = "Código, número, cliente o sección…",
                 )
                 if (resultado.isEmpty()) {
                     Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Michi(Pose.PENSANDO, Modifier.size(80.dp))
-                        Text("No hay coincidencias.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("No hay coincidencias.", color = ExpeditaTema.colores.grafito)
                     }
                 } else {
                     LazyColumn(Modifier.heightIn(max = 420.dp)) {
@@ -110,20 +125,20 @@ fun Buscador(alCerrar: () -> Unit, destinos: List<DestinoBusqueda>, alIr: (Any) 
                                             r.grupo,
                                             Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp),
                                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = ExpeditaTema.colores.grafito,
                                         )
                                     }
                                     Column(Modifier.fillMaxWidth().clickable { r.alElegir() }.padding(horizontal = 12.dp, vertical = 8.dp)) {
                                         Text(r.texto, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        if (r.sub != null) Text(r.sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        if (r.sub != null) Text(r.sub, style = MaterialTheme.typography.bodySmall, color = ExpeditaTema.colores.grafito, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             }
                         }
                     }
                 }
-                HorizontalDivider()
-                Text("Ctrl/⌘ + K para abrir o cerrar la búsqueda.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                HorizontalDivider(color = ExpeditaTema.colores.linea)
+                Text("Ctrl/⌘ + K para abrir o cerrar la búsqueda.", style = MaterialTheme.typography.labelSmall, color = ExpeditaTema.colores.grafito)
             }
         }
     }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -28,6 +30,12 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.border
+import androidx.compose.ui.semantics.Role
+import pe.expedita.ui.LocalAnchoAmplio
+import pe.expedita.ui.tema.Iconos
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -95,7 +103,7 @@ fun Michi(pose: Pose, modifier: Modifier = Modifier, descripcion: String? = null
 @Composable
 fun Pagina(modifier: Modifier = Modifier, contenido: @Composable () -> Unit) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        Box(Modifier.widthIn(max = 1100.dp).fillMaxWidth().padding(horizontal = 16.dp)) { contenido() }
+        Box(Modifier.widthIn(max = 1080.dp).fillMaxWidth().padding(horizontal = if (LocalAnchoAmplio.current) 24.dp else 16.dp)) { contenido() }
     }
 }
 
@@ -109,17 +117,21 @@ fun EncabezadoPagina(
     acciones: @Composable (() -> Unit)? = null,
     /** Id del tema de ayuda: muestra «¿Cómo funciona?» junto a las acciones. */
     ayuda: String? = null,
+    /** Línea pequeña en Grafito sobre el título (p. ej. la fecha de hoy). */
+    fecha: String? = null,
 ) {
     FlowRow(
         modifier.fillMaxWidth().padding(top = 20.dp, bottom = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        // Título a la izquierda y acciones a la derecha; si no caben, las acciones bajan.
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalArrangement = Arrangement.spacedBy(12.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.widthIn(min = 240.dp, max = 640.dp)) {
-            Text(titulo, style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold))
+        Column(Modifier.widthIn(min = 240.dp, max = 640.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (fecha != null) Text(fecha, style = MaterialTheme.typography.bodyMedium, color = ExpeditaTema.colores.grafito)
+            Text(titulo, style = MaterialTheme.typography.headlineMedium)
             if (descripcion != null) {
-                Text(descripcion, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(descripcion, style = MaterialTheme.typography.bodyLarge, color = ExpeditaTema.colores.grafito)
             }
         }
         if (acciones != null || ayuda != null) {
@@ -142,7 +154,7 @@ fun Seccion(
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(titulo, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
+            Text(titulo, style = MaterialTheme.typography.titleMedium)
             if (cantidad != null) {
                 Text(
                     "  $cantidad",
@@ -162,9 +174,10 @@ fun Seccion(
 fun Lista(modifier: Modifier = Modifier, contenido: @Composable () -> Unit) {
     Card(
         modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(0.dp),
+        border = BorderStroke(1.dp, ExpeditaTema.colores.linea),
     ) { Column { contenido() } }
 }
 
@@ -172,9 +185,10 @@ fun Lista(modifier: Modifier = Modifier, contenido: @Composable () -> Unit) {
 fun Tarjeta(modifier: Modifier = Modifier, contenido: @Composable () -> Unit) {
     Card(
         modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(0.dp),
+        border = BorderStroke(1.dp, ExpeditaTema.colores.linea),
     ) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { contenido() } }
 }
 
@@ -207,23 +221,22 @@ fun Fila(
     Row(
         modifier
             .fillMaxWidth()
-            .height(IntrinsicSize.Min)
-            .then(if (alPulsar != null) Modifier.clickable(onClick = alPulsar) else Modifier),
+                        .then(if (alPulsar != null) Modifier.clickable(onClick = alPulsar) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (estado != null) Box(Modifier.width(4.dp).fillMaxHeight().background(colorFranja(estado)))
         Row(
             Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (estado != null) Box(Modifier.size(8.dp).clip(CircleShape).background(colorFranja(estado)))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(titulo, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (subtitulo != null) {
                     Text(
                         subtitulo,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = ExpeditaTema.colores.grafito,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -237,24 +250,19 @@ fun Fila(
     Separador()
 }
 
-/** Insignia de estado: siempre con texto, nunca solo color. */
+/** Insignia de estado: punto de 8 dp + palabra, siempre con texto, nunca solo color. */
 @Composable
 fun Insignia(severidad: Severidad, texto: String? = null, modifier: Modifier = Modifier) {
     val x = ExpeditaTema.colores
-    val (fondo, tinta, predeterminado) = when (severidad) {
-        Severidad.VENCIDO -> Triple(x.destructivoSuave, MaterialTheme.colorScheme.error, "Vencido")
-        Severidad.URGENTE -> Triple(x.advertenciaSuave, x.advertenciaTexto, "Urgente")
-        Severidad.PROXIMO -> Triple(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, "Próximo")
-        Severidad.INFO -> Triple(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant, "Info")
+    val (tipo, predeterminado) = when (severidad) {
+        Severidad.VENCIDO -> TipoPlazo.VENCIDO to "Vencido"
+        Severidad.URGENTE -> TipoPlazo.HOY to "Urgente"
+        Severidad.PROXIMO -> TipoPlazo.PROXIMO to "Próximo"
+        Severidad.INFO -> TipoPlazo.PROXIMO to "Info"
     }
-    Text(
-        texto ?: predeterminado,
-        modifier.clip(CircleShape).background(fondo).padding(horizontal = 10.dp, vertical = 2.dp),
-        color = tinta,
-        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-        maxLines = 1,
-    )
+    EstadoPlazo(tipo, texto ?: predeterminado, modifier)
 }
+
 
 /** Cuándo vence: «Vence hoy», «En 3 días hábiles», «Venció hace 2 días hábiles» y la fecha. */
 @Composable
@@ -294,7 +302,7 @@ fun EstadoVacio(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Michi(pose, Modifier.size(96.dp))
-        Text(titulo, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), textAlign = TextAlign.Center)
+        Text(titulo, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         if (texto != null) {
             Text(
                 texto,
@@ -309,10 +317,12 @@ fun EstadoVacio(
 }
 
 /** Texto en monoespaciada (números de expediente). */
+/** Texto en Geist Mono (números de expediente, horas). */
 @Composable
 fun Mono(texto: String, modifier: Modifier = Modifier, color: Color = Color.Unspecified, maxLines: Int = 1) {
-    Text(texto, modifier, color = color, fontFamily = FontFamily.Monospace, fontSize = 13.sp, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+    Text(texto, modifier, color = color, style = ExpeditaTema.mono.copy(fontSize = 13.sp), maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 }
+
 
 /** Código corto del expediente en una pastilla. */
 @Composable
@@ -320,7 +330,7 @@ fun Codigo(texto: String) {
     Text(
         texto,
         Modifier.clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 6.dp, vertical = 1.dp),
-        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace),
+        style = ExpeditaTema.mono.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
         maxLines = 1,
     )
 }
@@ -341,9 +351,10 @@ fun <T> Selector(
         OutlinedButton(
             onClick = { abierto = true },
             enabled = habilitado,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
             shape = MaterialTheme.shapes.small,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            border = BorderStroke(1.dp, ExpeditaTema.colores.bordeControl),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = ExpeditaTema.colores.hoja),
         ) {
             Column(Modifier.weight(1f)) {
                 Text(etiqueta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -370,6 +381,207 @@ fun Cargando(modifier: Modifier = Modifier) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Michi(Pose.CORRIENDO, Modifier.size(96.dp))
             Text("Abriendo tu estudio…", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Botones del design system: radio 8, alto 40 dp (escritorio) / 48 dp (celular). Uno solo principal por pantalla.
+// ---------------------------------------------------------------------------------------------
+
+/** Alto táctil: 40 dp en escritorio, 48 dp en celular. */
+@Composable
+fun altoControl() = if (LocalAnchoAmplio.current) 40.dp else 48.dp
+
+@Composable
+private fun ContenidoBoton(icono: ImageVector?, texto: String) {
+    if (icono != null) {
+        Icon(icono, contentDescription = null, Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+    }
+    Text(texto, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+}
+
+/** Botón principal: fondo Tinta, texto Papel. */
+@Composable
+fun BotonPrimario(texto: String, alPulsar: () -> Unit, modifier: Modifier = Modifier, icono: ImageVector? = null, habilitado: Boolean = true) {
+    Button(
+        alPulsar,
+        modifier.heightIn(min = altoControl()),
+        enabled = habilitado,
+        shape = MaterialTheme.shapes.small,
+        colors = ButtonDefaults.buttonColors(containerColor = ExpeditaTema.colores.tinta, contentColor = ExpeditaTema.colores.papel),
+        elevation = null,
+        contentPadding = PaddingValues(horizontal = 16.dp),
+    ) { ContenidoBoton(icono, texto) }
+}
+
+/** Botón contorno: fondo Hoja, borde 1 dp Borde de control, texto Tinta. */
+@Composable
+fun BotonContorno(texto: String, alPulsar: () -> Unit, modifier: Modifier = Modifier, icono: ImageVector? = null, habilitado: Boolean = true) {
+    OutlinedButton(
+        alPulsar,
+        modifier.heightIn(min = altoControl()),
+        enabled = habilitado,
+        shape = MaterialTheme.shapes.small,
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = ExpeditaTema.colores.hoja, contentColor = ExpeditaTema.colores.tinta),
+        border = BorderStroke(1.dp, ExpeditaTema.colores.bordeControl),
+        contentPadding = PaddingValues(horizontal = 16.dp),
+    ) { ContenidoBoton(icono, texto) }
+}
+
+/** Botón de texto: texto Sello. */
+@Composable
+fun BotonTexto(texto: String, alPulsar: () -> Unit, modifier: Modifier = Modifier, icono: ImageVector? = null, habilitado: Boolean = true) {
+    TextButton(
+        alPulsar,
+        modifier.heightIn(min = altoControl()),
+        enabled = habilitado,
+        shape = MaterialTheme.shapes.small,
+        colors = ButtonDefaults.textButtonColors(contentColor = ExpeditaTema.colores.sello),
+    ) { ContenidoBoton(icono, texto) }
+}
+
+/** Botón destructivo: contorno con texto Lacre. */
+@Composable
+fun BotonDestructivo(texto: String, alPulsar: () -> Unit, modifier: Modifier = Modifier, icono: ImageVector? = null, habilitado: Boolean = true) {
+    OutlinedButton(
+        alPulsar,
+        modifier.heightIn(min = altoControl()),
+        enabled = habilitado,
+        shape = MaterialTheme.shapes.small,
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = ExpeditaTema.colores.hoja, contentColor = ExpeditaTema.colores.lacre),
+        border = BorderStroke(1.dp, ExpeditaTema.colores.bordeControl),
+        contentPadding = PaddingValues(horizontal = 16.dp),
+    ) { ContenidoBoton(icono, texto) }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Plazos
+// ---------------------------------------------------------------------------------------------
+
+/** Variantes del estado de un plazo. */
+enum class TipoPlazo { VENCIDO, HOY, PROXIMO, CUMPLIDO }
+
+/**
+ * Estado de plazo: punto de 8 dp + palabra del mismo color. «Próximo» es un aro de 1.5 dp sin relleno.
+ * [texto] es la frase completa («Vencido ayer», «Vence hoy», «Lun 7 · faltan 2 días hábiles»).
+ */
+@Composable
+fun EstadoPlazo(tipo: TipoPlazo, texto: String, modifier: Modifier = Modifier) {
+    val x = ExpeditaTema.colores
+    val colorTexto = when (tipo) {
+        TipoPlazo.VENCIDO -> x.lacre
+        TipoPlazo.HOY -> x.ambarTexto
+        TipoPlazo.PROXIMO -> x.textoCuerpo
+        TipoPlazo.CUMPLIDO -> x.musgo
+    }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val punto = Modifier.size(8.dp).clip(CircleShape)
+        when (tipo) {
+            TipoPlazo.VENCIDO -> Box(punto.background(x.lacre))
+            TipoPlazo.HOY -> Box(punto.background(x.ambarPunto))
+            TipoPlazo.PROXIMO -> Box(punto.border(1.5.dp, x.textoCuerpo, CircleShape))
+            TipoPlazo.CUMPLIDO -> Box(punto.background(x.musgo))
+        }
+        Text(texto, color = colorTexto, style = MaterialTheme.typography.labelLarge, maxLines = 2)
+    }
+}
+
+/** Acciones visibles de un plazo: «Hecho» (con check) y «Posponer». */
+@Composable
+fun AccionesPlazo(alHecho: () -> Unit, alPosponer: () -> Unit, modifier: Modifier = Modifier, anchas: Boolean = false) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        BotonContorno("Hecho", alHecho, if (anchas) Modifier.weight(1f) else Modifier, icono = Iconos.Check)
+        BotonContorno("Posponer", alPosponer, if (anchas) Modifier.weight(1f) else Modifier)
+    }
+}
+
+/**
+ * Fila de plazo. Escritorio: estado (≈150 dp) | título 16 sp/500 + línea secundaria (expediente en Mono · juzgado, Grafito) | [acciones].
+ * Celular ([compacta]): tarjeta Hoja con borde y las acciones a lo ancho.
+ */
+@Composable
+fun FilaPlazo(
+    tipo: TipoPlazo,
+    textoEstado: String,
+    titulo: String,
+    modifier: Modifier = Modifier,
+    expediente: String? = null,
+    juzgado: String? = null,
+    compacta: Boolean = !LocalAnchoAmplio.current,
+    alPulsar: (() -> Unit)? = null,
+    acciones: @Composable (() -> Unit)? = null,
+) {
+    val x = ExpeditaTema.colores
+    val tituloUi: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(titulo, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (expediente != null || juzgado != null) {
+                // Una sola línea: el expediente en Mono y el juzgado detrás; si no cabe, se corta al final.
+                val mono = ExpeditaTema.mono
+                val linea = androidx.compose.ui.text.buildAnnotatedString {
+                    if (expediente != null) {
+                        pushStyle(androidx.compose.ui.text.SpanStyle(fontFamily = mono.fontFamily, fontSize = 13.sp))
+                        append(expediente)
+                        pop()
+                    }
+                    if (expediente != null && juzgado != null) append("  ·  ")
+                    if (juzgado != null) append(juzgado)
+                }
+                Text(linea, style = MaterialTheme.typography.bodySmall, color = x.grafito, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+    val clic = if (alPulsar != null) Modifier.clickable(role = Role.Button, onClick = alPulsar) else Modifier
+    if (compacta) {
+        Column(
+            modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(x.hoja).border(1.dp, x.linea, MaterialTheme.shapes.large).then(clic).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            EstadoPlazo(tipo, textoEstado)
+            tituloUi()
+            acciones?.invoke()
+        }
+    } else {
+        Row(
+            modifier.fillMaxWidth().then(clic).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            EstadoPlazo(tipo, textoEstado, Modifier.width(140.dp))
+            Box(Modifier.weight(1f)) { tituloUi() }
+            acciones?.invoke()
+        }
+        Separador()
+    }
+}
+
+/** Captura rápida: barra de 52 dp (Hoja con borde), ícono +, texto guía y el atajo `Ctrl K` en Mono (solo en escritorio). */
+@Composable
+fun CapturaRapida(
+    alPulsar: () -> Unit,
+    modifier: Modifier = Modifier,
+    texto: String = "Pega una notificación o escribe lo que hiciste…",
+) {
+    val x = ExpeditaTema.colores
+    Row(
+        modifier.fillMaxWidth().height(52.dp).clip(MaterialTheme.shapes.large).background(x.hoja)
+            .border(1.dp, x.linea, MaterialTheme.shapes.large)
+            .clickable(role = Role.Button, onClick = alPulsar)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(Iconos.Registrar, contentDescription = null, tint = x.grafito, modifier = Modifier.size(20.dp))
+        Text(texto, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = x.grafito, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (LocalAnchoAmplio.current) {
+            Text(
+                "Ctrl K",
+                Modifier.clip(RoundedCornerShape(6.dp)).border(1.dp, x.linea, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+                style = ExpeditaTema.mono.copy(fontSize = 12.sp),
+                color = x.grafito,
+            )
         }
     }
 }

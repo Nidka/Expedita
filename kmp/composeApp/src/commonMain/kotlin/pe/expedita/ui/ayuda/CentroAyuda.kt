@@ -1,5 +1,7 @@
 package pe.expedita.ui.ayuda
 
+import pe.expedita.ui.componentes.BotonContorno
+import pe.expedita.ui.componentes.BotonPrimario
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -106,7 +108,7 @@ fun PantallaCentroAyuda(alNavegar: (String) -> Unit, temaInicial: TemaId? = null
                                 )
                             }
                             BarraProgreso(g.hechos, g.total)
-                            Button({ alNavegar("/primeros-pasos") }) { Text(if (g.completo) "Ver la guía" else "Continuar la guía") }
+                            BotonPrimario(if (g.completo) "Ver la guía" else "Continuar la guía", { alNavegar("/primeros-pasos") })
                         }
                     }
                 }
@@ -121,7 +123,7 @@ fun PantallaCentroAyuda(alNavegar: (String) -> Unit, temaInicial: TemaId? = null
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                OutlinedButton(::abrirRecorrido) { Text("Ver el recorrido") }
+                                BotonContorno("Ver el recorrido", ::abrirRecorrido)
                             }
                         }
                     }

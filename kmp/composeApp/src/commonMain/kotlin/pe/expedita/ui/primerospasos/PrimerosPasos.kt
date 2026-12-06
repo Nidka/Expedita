@@ -1,5 +1,7 @@
 package pe.expedita.ui.primerospasos
 
+import pe.expedita.ui.componentes.BotonPrimario
+import pe.expedita.ui.componentes.BotonTexto
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -187,11 +189,11 @@ private fun Paso(paso: PasoGuia, numero: Int, abierto: Boolean, alternar: () -> 
                     }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                    Button({ if (esRecorrido) abrirRecorrido() else alNavegar(t.accion.a) }) { Text(t.accion.texto) }
+                    BotonPrimario(t.accion.texto, { if (esRecorrido) abrirRecorrido() else alNavegar(t.accion.a) })
                     t.tema?.let { BotonAyuda(it, alNavegar) }
                     if (!paso.automatico) {
-                        if (paso.hecho) TextButton({ marcar(false) }) { Text("Desmarcar") }
-                        else TextButton({ marcar(true) }) { Text("✓ ${t.marcar ?: "Ya lo hice"}") }
+                        if (paso.hecho) BotonTexto("Desmarcar", { marcar(false) })
+                        else BotonTexto("✓ ${t.marcar ?: "Ya lo hice"}", { marcar(true) })
                     }
                 }
                 if (paso.automatico && !paso.hecho) {

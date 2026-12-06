@@ -1,5 +1,8 @@
 package pe.expedita.ui.ronda
 
+import pe.expedita.ui.componentes.BotonContorno
+import pe.expedita.ui.componentes.BotonPrimario
+import pe.expedita.ui.componentes.BotonTexto
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -200,7 +203,7 @@ fun PantallaRonda(alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            Button({ cola = candidatos; indice = 0; resultados = emptyList() }, enabled = candidatos.isNotEmpty()) { Text("Empezar ronda") }
+                            BotonPrimario("Empezar ronda", { cola = candidatos; indice = 0; resultados = emptyList() }, habilitado = candidatos.isNotEmpty())
                             Text(
                                 "Atajos: S sin novedad · H hubo novedad · → saltar · C copiar número",
                                 style = MaterialTheme.typography.labelMedium,
@@ -217,8 +220,8 @@ fun PantallaRonda(alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (
                         texto = "${n(Resultado.SIN_NOVEDAD)} sin novedad · ${n(Resultado.NOVEDAD)} con novedad · ${plural(n(Resultado.SALTADO), "saltado", "saltados")}.",
                         accion = {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button({ alIr(pe.expedita.ui.RutaHoy) }) { Text("Volver a Hoy") }
-                                OutlinedButton({ cola = null }) { Text("Otra ronda") }
+                                BotonPrimario("Volver a Hoy", { alIr(pe.expedita.ui.RutaHoy) })
+                                BotonContorno("Otra ronda", { cola = null })
                             }
                         },
                     )
@@ -245,7 +248,7 @@ fun PantallaRonda(alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text("${indice + 1} de ${lista.size}", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium))
-                                TextButton({ indice = lista.size }) { Text("Terminar aquí") }
+                                BotonTexto("Terminar aquí", { indice = lista.size })
                             }
                             LinearProgressIndicator(progress = { indice.toFloat() / lista.size }, Modifier.fillMaxWidth())
                         }
@@ -273,8 +276,8 @@ fun PantallaRonda(alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Mono(exp.numero)
-                                        OutlinedButton({ copiar(exp.numero, "Número copiado") }) { Text("Copiar") }
-                                        OutlinedButton({ uri.openUri(URL_CEJ) }) { Text("Abrir CEJ") }
+                                        BotonContorno("Copiar", { copiar(exp.numero, "Número copiado") })
+                                        BotonContorno("Abrir CEJ", { uri.openUri(URL_CEJ) })
                                     }
                                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         for ((k, v) in camposCej(exp.numero)) {
@@ -291,13 +294,13 @@ fun PantallaRonda(alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (
                                 val nov = novedad
                                 if (nov != null) {
                                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        OutlinedTextField(
+                                        pe.expedita.ui.fase2b.CampoTexto(
                                             nov,
                                             { novedad = it },
-                                            Modifier.fillMaxWidth(),
-                                            label = { Text("¿Qué novedad hay?") },
-                                            placeholder = { Text("Ej.: Resolución N.° 8 que programa audiencia de juzgamiento, pendiente de notificar.") },
-                                            minLines = 3,
+                                            "¿Qué novedad hay?",
+                                            lineas = 3,
+                                            maxLineas = 8,
+                                            marcador = "Ej.: Resolución N.° 8 que programa audiencia de juzgamiento, pendiente de notificar.",
                                         )
                                         Text(
                                             "Se guarda como revisión en el CEJ y cumple las próximas acciones abiertas. Si hay que hacer algo más, usa «Registrar acción completa».",
@@ -309,14 +312,14 @@ fun PantallaRonda(alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (
                                 HorizontalDivider()
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     if (nov == null) {
-                                        Button({ registrar(false) }, enabled = !guardando) { Text("Sin novedad") }
-                                        OutlinedButton({ novedad = "" }) { Text("Hubo novedad") }
+                                        BotonPrimario("Sin novedad", { registrar(false) }, habilitado = !guardando)
+                                        BotonContorno("Hubo novedad", { novedad = "" })
                                     } else {
-                                        Button({ registrar(true) }, enabled = !guardando && nov.isNotBlank()) { Text(if (guardando) "Guardando…" else "Guardar y seguir") }
-                                        OutlinedButton({ alRegistrar(RutaRegistrar(expedienteId = exp.id, tipo = TipoAccion.REVISION_EN_CEJ.texto)) }) { Text("Registrar acción completa") }
+                                        BotonPrimario(if (guardando) "Guardando…" else "Guardar y seguir", { registrar(true) }, habilitado = !guardando && nov.isNotBlank())
+                                        BotonContorno("Registrar acción completa", { alRegistrar(RutaRegistrar(expedienteId = exp.id, tipo = TipoAccion.REVISION_EN_CEJ.texto)) })
                                     }
                                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
-                                        TextButton({ avanzar(Resultado.SALTADO) }) { Text("Saltar →") }
+                                        BotonTexto("Saltar →", { avanzar(Resultado.SALTADO) })
                                     }
                                 }
                             }

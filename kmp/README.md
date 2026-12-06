@@ -97,7 +97,7 @@ Proyecto Xcode generado con XcodeGen (`iosApp/project.yml`). En un Mac: `brew in
 - **Leer PDF de la resolución** (Notificaciones → Nueva notificación): igual que React, el PDF (máx. 8 MB) se envía en base64 a la función de Claude (`ia.analizarResolucion`); no se extrae texto en el cliente, así que no hay dependencias npm. Usa `seleccionarArchivo`, por lo que depende de que exista el selector en la plataforma.
 - **WhatsApp**: botón «Subir el chat exportado (.txt)» (React solo admite .txt, no .zip).
 - **Atajos de teclado** (`ui/Atajos.kt` + `Shell.kt`): `G` y letra (h n a v o e s l p r i c y), `R/N/E/A` para crear, `/` buscar, `?` ayuda, `T` tema, Ctrl/⌘+K. No actúan con un cuadro de diálogo abierto ni mientras un campo de texto consume la tecla. «Atajos» en el menú lateral y en «Más».
-- **Tipografía**: Plus Jakarta Sans variable (`composeResources/font/plus_jakarta_sans.ttf`, de google/fonts; licencia SIL OFL 1.1 en `composeResources/files/OFL-PlusJakartaSans.txt`) aplicada a todo el `Typography` de Material 3 (`tema/Tipografia.kt`).
+- **Tipografía**: Newsreader (títulos), Geist (interfaz) y Geist Mono (números de expediente), fuentes variables SIL OFL en `composeResources/font/` (licencias en `composeResources/files/OFL-*.txt`), definidas en `tema/Tipografia.kt`.
 - **Hora de audiencia**: `CampoHora` admite escribir `HH:MM` o elegir con el reloj Material 3 (ícono a la derecha).
 
 ## Despliegue web

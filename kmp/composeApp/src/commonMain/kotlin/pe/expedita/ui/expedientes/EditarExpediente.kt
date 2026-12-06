@@ -1,10 +1,13 @@
 package pe.expedita.ui.expedientes
 
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import pe.expedita.ui.tema.ExpeditaTema
+import pe.expedita.ui.componentes.BotonContorno
+import pe.expedita.ui.componentes.BotonPrimario
+import pe.expedita.ui.componentes.BotonTexto
+import pe.expedita.ui.componentes.CampoTexto
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -83,21 +86,21 @@ fun EditarExpediente(exp: Expediente, alCerrar: () -> Unit) {
 
     @Composable
     fun texto(valor: String, alCambiar: (String) -> Unit, etiqueta: String) =
-        OutlinedTextField(valor, alCambiar, Modifier.fillMaxWidth(), label = { Text(etiqueta) }, singleLine = true)
+        CampoTexto(valor, alCambiar, etiqueta, Modifier.fillMaxWidth())
 
     DialogoForm(
         "Editar expediente",
         alCerrar,
         "Cambia la materia para moverlo de carpeta.",
         pie = {
-            TextButton(alCerrar) { Text("Cancelar") }
-            Button(::guardar, enabled = !guardando) { Text(if (guardando) "Guardando…" else "Guardar cambios") }
+            BotonTexto("Cancelar", alCerrar)
+            BotonPrimario(if (guardando) "Guardando…" else "Guardar cambios", ::guardar, habilitado = !guardando)
         },
     ) {
         texto(codigo, { codigo = it }, "Código interno")
-        OutlinedTextField(
-            materia, { materia = it }, Modifier.fillMaxWidth(), label = { Text("Materia (carpeta)") }, singleLine = true,
-            supportingText = if (materias.isNotEmpty()) ({ Text("Existentes: ${materias.joinToString(", ")}") }) else null,
+        CampoTexto(
+            materia, { materia = it }, "Materia (carpeta)", Modifier.fillMaxWidth(),
+            ayuda = if (materias.isNotEmpty()) "Existentes: ${materias.joinToString(", ")}" else null,
         )
         Selector("Vía procesal", via, VIAS.values.map { it.id }, { VIAS[it]?.nombre ?: it.id }, Modifier.fillMaxWidth()) { v: ViaId ->
             via = v

@@ -1,5 +1,7 @@
 package pe.expedita.ui.ayuda
 
+import pe.expedita.ui.componentes.BotonContorno
+import pe.expedita.ui.componentes.BotonTexto
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,7 +58,7 @@ fun ContenidoTema(tema: Tema, alNavegar: (String) -> Unit) {
                 }
                 for (p in s.lista) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(Modifier.padding(top = 8.dp, start = 4.dp).size(6.dp).clip(CircleShape).background(ExpeditaTema.colores.ocre))
+                        Box(Modifier.padding(top = 8.dp, start = 4.dp).size(6.dp).clip(CircleShape).background(ExpeditaTema.colores.sello))
                         Text(p, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -64,7 +66,7 @@ fun ContenidoTema(tema: Tema, alNavegar: (String) -> Unit) {
         }
         if (tema.enlaces.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (e in tema.enlaces) OutlinedButton({ alNavegar(e.a) }) { Text(e.texto) }
+                for (e in tema.enlaces) BotonContorno(e.texto, { alNavegar(e.a) })
             }
         }
     }
@@ -79,15 +81,15 @@ fun ContenidoTema(tema: Tema, alNavegar: (String) -> Unit) {
 fun BotonAyuda(tema: TemaId, alNavegar: (String) -> Unit, etiqueta: Boolean = true, modifier: Modifier = Modifier) {
     val t = TEMA_POR_ID[tema] ?: return
     var abierto by remember { mutableStateOf(false) }
-    TextButton({ abierto = true }, modifier) { Text(if (etiqueta) "? ¿Cómo funciona?" else "?") }
+    BotonTexto(if (etiqueta) "? ¿Cómo funciona?" else "?", { abierto = true }, modifier = modifier)
     if (abierto) {
         Dialogo(
             titulo = t.titulo,
             descripcion = "Ayuda · ${t.grupo}. ${t.resumen}",
             alCerrar = { abierto = false },
             botones = {
-                TextButton({ abierto = false; alNavegar("/ayuda") }) { Text("Ver toda la ayuda") }
-                TextButton({ abierto = false }) { Text("Cerrar") }
+                BotonTexto("Ver toda la ayuda", { abierto = false; alNavegar("/ayuda") })
+                BotonTexto("Cerrar", { abierto = false })
             },
         ) {
             ContenidoTema(t) { abierto = false; alNavegar(it) }

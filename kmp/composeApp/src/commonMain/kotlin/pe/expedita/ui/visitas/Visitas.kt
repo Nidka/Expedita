@@ -1,6 +1,13 @@
 package pe.expedita.ui.visitas
 
+import pe.expedita.ui.componentes.BotonContorno
+import pe.expedita.ui.componentes.BotonPrimario
+import pe.expedita.ui.componentes.BotonTexto
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -87,10 +94,7 @@ fun PantallaVisitas(alAbrir: (String) -> Unit) {
         Pagina {
             Column {
                 EncabezadoPagina("Visitas a juzgados", "Agrupa los expedientes por juzgado, programa la ruta y registra lo que encuentres.", ayuda = "visitas")
-                PrimaryTabRow(pestana, containerColor = MaterialTheme.colorScheme.background) {
-                    Tab(pestana == 0, { pestana = 0 }, text = { Text("Planificar") })
-                    Tab(pestana == 1, { pestana = 1 }, text = { Text("Programadas") })
-                }
+                pe.expedita.ui.fase2b.Pestanas(listOf(0, 1), pestana, { if (it == 0) "Planificar" else "Programadas" }, { pestana = it })
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -175,10 +179,10 @@ private fun Planificar(alAbrir: (String) -> Unit) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             for (dist in ordenados) {
                                 val on = dist in distritos
-                                FilterChip(on, { distritos = if (on) distritos - dist else distritos + dist }, label = { Text(dist) })
+                                ChipFiltro(dist, on) { distritos = if (on) distritos - dist else distritos + dist }
                             }
                         }
-                        OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), label = { Text("Filtrar por código, cliente o juzgado") }, singleLine = true)
+                        pe.expedita.ui.fase2b.CampoTexto(q, { q = it }, "Filtrar por código, cliente o juzgado")
                         Row(Modifier.clickable { soloPendientes = !soloPendientes }, verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(soloPendientes, null)
                             Text("Solo con actuación pendiente", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -200,7 +204,7 @@ private fun Planificar(alAbrir: (String) -> Unit) {
             }
         }
         if (sel.isNotEmpty()) {
-            Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), tonalElevation = 6.dp, shadowElevation = 6.dp) {
+            Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), color = ExpeditaTema.colores.hoja, tonalElevation = 0.dp, shadowElevation = 0.dp, border = androidx.compose.foundation.BorderStroke(1.dp, ExpeditaTema.colores.linea)) {
                 FlowRow(
                     Modifier.padding(12.dp).widthIn(max = 1100.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -208,8 +212,8 @@ private fun Planificar(alAbrir: (String) -> Unit) {
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     CampoFecha(fechaVisita, { fechaVisita = it }, "Fecha de visita", Modifier.widthIn(min = 200.dp, max = 240.dp), minimo = d.hoy)
-                    OutlinedTextField(responsable, { responsable = it }, Modifier.widthIn(min = 200.dp, max = 280.dp), label = { Text("¿Quién va?") }, singleLine = true)
-                    Button(::programar, enabled = !guardando) { Text(if (guardando) "Programando…" else "Programar visita (${sel.size})") }
+                    pe.expedita.ui.fase2b.CampoTexto(responsable, { responsable = it }, "¿Quién va?", Modifier.widthIn(min = 200.dp, max = 280.dp))
+                    BotonPrimario(if (guardando) "Programando…" else "Programar visita (${sel.size})", ::programar, habilitado = !guardando)
                 }
             }
         }
@@ -291,11 +295,11 @@ private fun SedeJuzgado(clave: String, nombre: String, sede: String) {
     }
     if (editando) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(valor, { valor = it }, Modifier.widthIn(min = 180.dp, max = 280.dp), label = { Text("Sede de $nombre") }, placeholder = { Text("Sede, dirección o piso") }, singleLine = true)
-            TextButton(::guardar) { Text("Guardar") }
+            pe.expedita.ui.fase2b.CampoTexto(valor, { valor = it }, "Sede de $nombre", Modifier.widthIn(min = 180.dp, max = 280.dp), marcador = "Sede, dirección o piso")
+            BotonTexto("Guardar", ::guardar)
         }
     } else {
-        TextButton({ editando = true }) { Text(sede.ifEmpty { "Agregar sede" }) }
+        BotonTexto(sede.ifEmpty { "Agregar sede" }, { editando = true })
     }
 }
 
@@ -332,7 +336,7 @@ private fun Programadas(alAbrir: (String) -> Unit) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 16.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(fechaLarga(f), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold))
-                        OutlinedButton({ copiar(f, visitas) }) { Text("Copiar hoja de ruta") }
+                        BotonContorno("Copiar hoja de ruta", { copiar(f, visitas) })
                     }
                     for (v in visitas) VisitaProgramada(v, d, alAbrir)
                 }
@@ -396,17 +400,18 @@ private fun VisitaProgramada(visita: Visita, d: Datos, alAbrir: (String) -> Unit
                     }
                     if (!i.accionId.isNullOrEmpty()) {
                         Row(Modifier.padding(start = 48.dp)) {
-                            Text("Registrado: ", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = ExpeditaTema.colores.exito)
+                            Text("Registrado: ", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = ExpeditaTema.colores.musgo)
                             Text(i.resultado ?: "", style = MaterialTheme.typography.bodyMedium)
                         }
                     } else {
-                        OutlinedTextField(
+                        pe.expedita.ui.fase2b.CampoTexto(
                             b.resultado,
                             { borrador[i.id] = b.copy(resultado = it) },
-                            Modifier.fillMaxWidth().padding(start = 48.dp),
-                            label = { Text("Resultado de ${etiquetaExp(e)}") },
-                            placeholder = { Text("Resultado: qué dijo el especialista, qué falta…") },
-                            minLines = 2,
+                            "Resultado de ${etiquetaExp(e)}",
+                            Modifier.padding(start = 48.dp),
+                            lineas = 2,
+                            maxLineas = 6,
+                            marcador = "Resultado: qué dijo el especialista, qué falta…",
                         )
                     }
                 }
@@ -414,7 +419,20 @@ private fun VisitaProgramada(visita: Visita, d: Datos, alAbrir: (String) -> Unit
             }
         }
         if (visita.estado == EstadoVisita.PROGRAMADA) {
-            Button(::guardar, enabled = !guardando) { Text(if (guardando) "Guardando…" else "Guardar resultados") }
+            BotonPrimario(if (guardando) "Guardando…" else "Guardar resultados", ::guardar, habilitado = !guardando)
         }
     }
+}
+
+/** Filtro de distrito: borde fino; activo con fondo Tinta y texto Papel. */
+@Composable
+private fun ChipFiltro(texto: String, activo: Boolean, alPulsar: () -> Unit) {
+    val x = ExpeditaTema.colores
+    Box(
+        Modifier.heightIn(min = 44.dp).clip(MaterialTheme.shapes.small)
+            .background(if (activo) x.tinta else x.hoja)
+            .border(1.dp, if (activo) x.tinta else x.bordeControl, MaterialTheme.shapes.small)
+            .clickable(onClick = alPulsar).padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(texto, style = MaterialTheme.typography.labelLarge, color = if (activo) x.papel else x.textoCuerpo) }
 }
