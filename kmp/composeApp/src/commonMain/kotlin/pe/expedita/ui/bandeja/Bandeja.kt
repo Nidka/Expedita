@@ -46,6 +46,8 @@ import pe.expedita.application.casosuso.RegistrarNotificacionCmd
 import pe.expedita.application.casosuso.previsualizarPlazo
 import pe.expedita.application.casosuso.registrarNotificacion
 import pe.expedita.application.ActoRef
+import pe.expedita.ui.plataforma.seleccionarArchivo
+import pe.expedita.ui.plataforma.seleccionarArchivoDisponible
 import pe.expedita.domain.EstadoNotificacion
 import pe.expedita.domain.Notificacion
 import pe.expedita.domain.agenda.Severidad
@@ -345,6 +347,35 @@ fun NuevaNotificacion(alCerrar: () -> Unit) {
         }
     }
 
+    /** RF-35: Claude lee el PDF de la resolución (se envía en base64 al mismo backend que en la web) y propone los datos. */
+    fun analizarPdf(nombre: String, bytes: ByteArray) {
+        if (!nombre.lowercase().endsWith(".pdf")) return avisar("Elige un archivo PDF.")
+        if (bytes.size > 8 * 1024 * 1024) return avisar("El PDF pesa más de 8 MB. Sube solo la resolución, no el expediente completo.")
+        analizando = true
+        scope.launch {
+            try {
+                val pdf = kotlin.io.encoding.Base64.encode(bytes)
+                val r = c.ia.analizarResolucion(pdf, ACTOS.map { ActoRef(it.id, "${it.nombre} (${VIAS[it.via]?.nombre})") })
+                val numIA = r.numero?.let { parsearNumeroExpediente(it) }
+                val viaIA = if (numIA != null) (d.expedientes.firstOrNull { it.numero == numIA.valor }?.via ?: viaPorEspecialidad(numIA.especialidad)) else via
+                r.numero?.let { numero = it }
+                r.asunto?.let { asunto = it }
+                r.recibido?.let { recibido = it }
+                if (r.actoId != null && actosDeVia(viaIA).any { it.id == r.actoId }) actoId = r.actoId!!
+                r.plazoFijado?.let { manual = it }
+                r.resumen?.let { resumen = it }
+                if (texto.isBlank()) texto = "Resolución en PDF: $nombre"
+                avisar("Claude leyó la resolución. Revisa los datos y el plazo antes de guardar.")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                avisar(e.message ?: "No se pudo leer el PDF.")
+            } finally {
+                analizando = false
+            }
+        }
+    }
+
     fun guardar() {
         if (num == null) return avisar("El número de expediente no es válido.")
         val f = recibido ?: return avisar("Elige la fecha de notificación.")
@@ -389,6 +420,7 @@ fun NuevaNotificacion(alCerrar: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(::extraer) { Text("Extraer datos") }
             OutlinedButton(::analizar, enabled = !analizando) { Text(if (analizando) "Analizando…" else "Analizar con Claude") }
+            OutlinedButton({ seleccionarArchivo(".pdf,application/pdf", ::analizarPdf) }, enabled = !analizando && seleccionarArchivoDisponible) { Text("Leer PDF de la resolución") }
         }
         OutlinedTextField(
             numero, { numero = it }, Modifier.fillMaxWidth(),

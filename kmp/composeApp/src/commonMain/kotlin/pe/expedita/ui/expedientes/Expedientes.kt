@@ -127,11 +127,11 @@ class ExpedientesEstado {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PantallaExpedientes(alAbrir: (String) -> Unit) {
+fun PantallaExpedientes(alAbrir: (String) -> Unit, abrirNuevo: Boolean = false) {
     val d by LocalEstudio.current.datos.collectAsState()
     val estado = remember { ExpedientesEstado() }
     val f by estado.filtros.collectAsState()
-    var agregando by remember { mutableStateOf(false) }
+    var agregando by remember { mutableStateOf(abrirNuevo) }
 
     val (base, lista) = remember(d, f.busqueda, f.estado, f.distrito, f.carpeta, f.orden) { ExpedientesEstado.lista(d, f) }
     val distritos = remember(d.expedientes) { d.expedientes.mapNotNull { it.distrito?.ifEmpty { null } }.distinct().sorted() }

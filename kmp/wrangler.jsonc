@@ -1,0 +1,21 @@
+// Despliegue de la versión web Kotlin Multiplatform en Cloudflare Workers (mismo patrón que ../wrangler.jsonc).
+// Antes: ./gradlew :composeApp:prepararDespliegueWeb   (deja la carpeta en composeApp/build/despliegue-web)
+// Después: npx wrangler deploy --config kmp/wrangler.jsonc  (desde la raíz del repositorio)
+// El worker solo atiende /calendario/* (suscripción iCal); todo lo demás se sirve como estático con _headers y _redirects.
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "expedita-kmp",
+  "main": "../worker/index.ts",
+  "compatibility_date": "2026-10-01",
+  "assets": {
+    "directory": "./composeApp/build/despliegue-web",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/calendario/*"]
+  },
+  // Valores públicos (los mismos que usa el navegador); la seguridad la ponen RLS y la clave del calendario.
+  "vars": {
+    "SUPABASE_URL": "https://apalpiswwmrpxkzswjss.supabase.co",
+    "SUPABASE_ANON_KEY": "sb_publishable_l9xIfYniwWbTgytdxrBQ-A_rxs_vh9d"
+  }
+}

@@ -26,8 +26,10 @@ val generarBuildConfig = tasks.register("generarBuildConfig") {
     val salida = layout.buildDirectory.dir("generated/buildconfig")
     val url = configuracion("EXPEDITA_SUPABASE_URL")
     val clave = configuracion("EXPEDITA_SUPABASE_ANON_KEY")
+    val urlPublica = configuracion("EXPEDITA_URL_PUBLICA").trimEnd('/')
     inputs.property("url", url)
     inputs.property("clave", clave)
+    inputs.property("urlPublica", urlPublica)
     outputs.dir(salida)
     doLast {
         val f = salida.get().asFile.resolve("pe/expedita/BuildConfig.kt")
@@ -40,6 +42,8 @@ val generarBuildConfig = tasks.register("generarBuildConfig") {
             object BuildConfig {
                 const val SUPABASE_URL: String = ${literal(url)}
                 const val SUPABASE_ANON_KEY: String = ${literal(clave)}
+                /** Dominio público (p. ej. https://app.expedita.pe) para enlaces /avance/<token> en Android/iOS. */
+                const val EXPEDITA_URL_PUBLICA: String = ${literal(urlPublica)}
             }
             """.trimIndent() + "\n",
         )
@@ -73,6 +77,11 @@ kotlin {
     if (hasAndroidSdk) androidTarget()
 
     sourceSets {
+        if (hasAndroidSdk) {
+            androidMain.dependencies {
+                implementation(libs.androidx.activity.compose)
+            }
+        }
         commonMain {
             kotlin.srcDir(generarBuildConfig)
             dependencies {
@@ -101,4 +110,15 @@ if (hasAndroidSdk) {
             targetCompatibility = JavaVersion.VERSION_17
         }
     }
+}
+
+// ---------- Despliegue web: carpeta lista para Cloudflare (Pages o Workers) ----------
+// Incluye _headers, _redirects, manifest e iconos (wasmJsMain/resources). Sin mapas de código fuente.
+tasks.register<Sync>("prepararDespliegueWeb") {
+    group = "distribution"
+    description = "Compila la web de producción y la deja en composeApp/build/despliegue-web."
+    dependsOn("wasmJsBrowserDistribution")
+    from(layout.buildDirectory.dir("dist/wasmJs/productionExecutable"))
+    exclude("**/*.map")
+    into(layout.buildDirectory.dir("despliegue-web"))
 }

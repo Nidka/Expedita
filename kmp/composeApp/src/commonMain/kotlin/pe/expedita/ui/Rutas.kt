@@ -5,9 +5,11 @@ import kotlinx.serialization.Serializable
 /** Rutas con tipo (navigation-compose). Equivalen a las rutas de react-router de la app web. */
 @Serializable data object RutaHoy
 
-@Serializable data object RutaAgenda
+/** `/agenda?suscribir=1` abre el diálogo «Ver en mi calendario». */
+@Serializable data class RutaAgenda(val suscribir: Boolean = false)
 
-@Serializable data object RutaExpedientes
+/** `/expedientes?nuevo=1` abre el formulario de nuevo expediente. */
+@Serializable data class RutaExpedientes(val nuevo: Boolean = false)
 
 @Serializable data class RutaFicha(val id: String)
 
@@ -67,10 +69,10 @@ fun rutaDesdePath(path: String): Any? {
     return when {
         base == "/" -> RutaHoy
         base == "/bandeja" -> RutaBandeja(nueva = params["nueva"] == "1")
-        base == "/agenda" -> RutaAgenda
+        base == "/agenda" -> RutaAgenda(params["suscribir"] == "1")
         base == "/visitas" -> RutaVisitas
         base == "/ronda" -> RutaRonda
-        base == "/expedientes" -> RutaExpedientes
+        base == "/expedientes" -> RutaExpedientes(params["nuevo"] == "1")
         base.startsWith("/expedientes/") -> RutaFicha(base.removePrefix("/expedientes/"))
         base == "/registrar" -> RutaRegistrar(params["exp"], params["notificacion"], params["tipo"])
         base == "/escritos" -> RutaEscritos(params["exp"], membrete = params["membrete"] == "1")

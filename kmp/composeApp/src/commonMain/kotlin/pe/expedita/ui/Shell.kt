@@ -78,6 +78,15 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.utf16CodePoint
+import kotlin.time.Duration.Companion.milliseconds
 import androidx.compose.ui.input.key.type
 import pe.expedita.ui.componentes.Pose
 import pe.expedita.ui.expedientes.PantallaExpedientes
@@ -99,6 +108,8 @@ private class Destino(
     val grupo: String,
     val insignia: Boolean = false,
     val soloAdmin: Boolean = false,
+    /** Atajo «G» y luego esta tecla (navegacion.ts). */
+    val tecla: Char? = null,
 )
 
 private const val GRUPO_DIA = "Día a día"
@@ -106,23 +117,23 @@ private const val GRUPO_CASOS = "Casos"
 private const val GRUPO_ESTUDIO = "Estudio"
 
 private val DESTINOS = listOf(
-    Destino("Hoy", "Hoy", Iconos.Hoy, RutaHoy, true, GRUPO_DIA),
-    Destino("Notificaciones", "Avisos", IconosCasos.Campana, RutaBandeja(), true, GRUPO_DIA, insignia = true),
-    Destino("Agenda", "Agenda", Iconos.Agenda, RutaAgenda, true, GRUPO_DIA),
-    Destino("Visitas", "Visitas", IconosCasos.Mapa, RutaVisitas, false, GRUPO_DIA),
-    Destino("Ronda CEJ", "Ronda", IconosCasos.Ronda, RutaRonda, false, GRUPO_DIA),
-    Destino("Expedientes", "Expedientes", Iconos.Expedientes, RutaExpedientes, true, GRUPO_CASOS),
+    Destino("Hoy", "Hoy", Iconos.Hoy, RutaHoy, true, GRUPO_DIA, tecla = 'h'),
+    Destino("Notificaciones", "Avisos", IconosCasos.Campana, RutaBandeja(), true, GRUPO_DIA, insignia = true, tecla = 'n'),
+    Destino("Agenda", "Agenda", Iconos.Agenda, RutaAgenda(), true, GRUPO_DIA, tecla = 'a'),
+    Destino("Visitas", "Visitas", IconosCasos.Mapa, RutaVisitas, false, GRUPO_DIA, tecla = 'v'),
+    Destino("Ronda CEJ", "Ronda", IconosCasos.Ronda, RutaRonda, false, GRUPO_DIA, tecla = 'o'),
+    Destino("Expedientes", "Expedientes", Iconos.Expedientes, RutaExpedientes(), true, GRUPO_CASOS, tecla = 'e'),
     Destino("Registrar acción", "Registrar", Iconos.Registrar, RutaRegistrar(), false, GRUPO_CASOS),
-    Destino("Escritos", "Escritos", IconosEstudio.Escritos, RutaEscritos(), false, GRUPO_CASOS),
-    Destino("Calculadora", "Plazos", IconosCasos.Calculadora, RutaCalculadora, false, GRUPO_CASOS),
-    Destino("Panel", "Panel", IconosEstudio.Panel, RutaPanel, false, GRUPO_ESTUDIO),
-    Destino("Reportes", "Reportes", IconosEstudio.Reportes, RutaReportes, false, GRUPO_ESTUDIO),
-    Destino("Asistente", "Asistente", IconosEstudio.Asistente, RutaAsistente, false, GRUPO_ESTUDIO),
-    Destino("Ajustes", "Ajustes", IconosEstudio.Ajustes, RutaAjustes(), false, GRUPO_ESTUDIO, soloAdmin = true),
+    Destino("Escritos", "Escritos", IconosEstudio.Escritos, RutaEscritos(), false, GRUPO_CASOS, tecla = 's'),
+    Destino("Calculadora", "Plazos", IconosCasos.Calculadora, RutaCalculadora, false, GRUPO_CASOS, tecla = 'l'),
+    Destino("Panel", "Panel", IconosEstudio.Panel, RutaPanel, false, GRUPO_ESTUDIO, tecla = 'p'),
+    Destino("Reportes", "Reportes", IconosEstudio.Reportes, RutaReportes, false, GRUPO_ESTUDIO, tecla = 'r'),
+    Destino("Asistente", "Asistente", IconosEstudio.Asistente, RutaAsistente, false, GRUPO_ESTUDIO, tecla = 'i'),
+    Destino("Ajustes", "Ajustes", IconosEstudio.Ajustes, RutaAjustes(), false, GRUPO_ESTUDIO, soloAdmin = true, tecla = 'c'),
 )
 
 /** Va al pie del menú lateral, fuera de los grupos. */
-private val DESTINO_AYUDA = Destino("Ayuda", "Ayuda", IconosEstudio.Ayuda, RutaAyuda(), false, GRUPO_ESTUDIO)
+private val DESTINO_AYUDA = Destino("Ayuda", "Ayuda", IconosEstudio.Ayuda, RutaAyuda(), false, GRUPO_ESTUDIO, tecla = 'y')
 private val DESTINO_CUENTA = Destino("Mi cuenta", "Cuenta", IconosEstudio.Cuenta, RutaCuenta(), false, GRUPO_ESTUDIO)
 
 private fun NavDestination?.esDe(ruta: Any): Boolean =
@@ -167,7 +178,7 @@ fun Shell(estudio: EstudioEnVivo) {
     fun ir(ruta: Any) {
         // Las rutas con argumentos (nueva notificación, texto para un escrito, pestaña…) no restauran el estado guardado.
         val conArgumentos = ruta is RutaRegistrar || (ruta is RutaBandeja && ruta.nueva) || (ruta is RutaEscritos && ruta != RutaEscritos()) ||
-            (ruta is RutaAjustes && ruta.pestana != null) || (ruta is RutaAyuda && ruta.tema != null) || (ruta is RutaCuenta && ruta.recuperando)
+            (ruta is RutaAjustes && ruta.pestana != null) || (ruta is RutaAyuda && ruta.tema != null) || (ruta is RutaCuenta && ruta.recuperando) || (ruta is RutaAgenda && ruta.suscribir) || (ruta is RutaExpedientes && ruta.nuevo)
         nav.navigate(ruta) {
             popUpTo(nav.graph.findStartDestination().id) { saveState = true }
             launchSingleTop = true
@@ -184,15 +195,61 @@ fun Shell(estudio: EstudioEnVivo) {
         }
     }
 
+    // Enlaces profundos de la web (recuperar contraseña, calendario…): se abren una vez que hay sesión.
+    androidx.compose.runtime.LaunchedEffect(Unit) { pe.expedita.rutaDeArranquePendiente()?.let { r -> if (r is RutaFicha) nav.navigate(r) else ir(r) } }
+
+    // Atajos globales (atajos.tsx): «G» y letra para ir, R/N/E/A para crear, / buscar, ? atajos, T tema.
+    // Se atienden en la fase de burbuja (onKeyEvent): si un campo de texto consumió la tecla, no se interpreta como atajo.
+    val foco = remember { androidx.compose.ui.focus.FocusRequester() }
+    // Sin foco en el árbol de Compose no llegan teclas: se pide al abrir, al cerrar cuadros y con cada clic (antes que los hijos).
+    androidx.compose.runtime.LaunchedEffect(buscando, audiencia.first) { runCatching { foco.requestFocus() } }
+    var verAtajos by remember { mutableStateOf(false) }
+    var esperandoG by remember { mutableStateOf<kotlin.time.TimeMark?>(null) }
+    val alternarTema = LocalAlternarTema.current
+    val irA = remember(destinos) { destinos.filter { it.tecla != null } + DESTINO_AYUDA }
+    fun atajo(ev: androidx.compose.ui.input.key.KeyEvent): Boolean {
+        if (ev.type != KeyEventType.KeyDown || ev.isCtrlPressed || ev.isMetaPressed || ev.isAltPressed) return false
+        val c = ev.utf16CodePoint.takeIf { it in 32..0xFFFF }?.toChar()?.lowercaseChar() ?: return false
+        val g = esperandoG
+        if (g != null) {
+            esperandoG = null
+            if (g.elapsedNow() < 1200.milliseconds) {
+                irA.firstOrNull { it.tecla == c }?.let { ir(it.ruta); return true }
+            }
+            return false
+        }
+        when (c) {
+            'g' -> esperandoG = kotlin.time.TimeSource.Monotonic.markNow()
+            '/' -> buscando = true
+            '?' -> verAtajos = true
+            't' -> alternarTema()
+            'r' -> ir(RutaRegistrar())
+            'n' -> ir(RutaBandeja(nueva = true))
+            'e' -> ir(RutaExpedientes(nuevo = true))
+            'a' -> audiencia = true to null
+            else -> return false
+        }
+        return true
+    }
+
     BoxWithConstraints(
-        Modifier.fillMaxSize().onPreviewKeyEvent { ev ->
+        Modifier.fillMaxSize().focusRequester(foco).focusable()
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val e = awaitPointerEvent(PointerEventPass.Initial)
+                        if (e.type == PointerEventType.Press) runCatching { foco.requestFocus() }
+                    }
+                }
+            }
+            .onPreviewKeyEvent { ev ->
             if (ev.type == KeyEventType.KeyDown && (ev.isCtrlPressed || ev.isMetaPressed) && ev.key == Key.K) {
                 buscando = !buscando
                 true
             } else {
                 false
             }
-        },
+        }.onKeyEvent(::atajo),
     ) {
         val amplio = maxWidth >= 840.dp
         CompositionLocalProvider(
@@ -204,6 +261,7 @@ fun Shell(estudio: EstudioEnVivo) {
             LocalBuscar provides { buscando = true },
             LocalProgramarAudiencia provides { audiencia = true to it },
             LocalNavegar provides ::navegarARuta,
+            LocalVerAtajos provides { verAtajos = true },
         ) {
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
@@ -280,12 +338,13 @@ fun Shell(estudio: EstudioEnVivo) {
                                         alwaysShowLabel = true,
                                     )
                                 }
+                                TextButton({ verAtajos = true }) { Text("Atajos") }
                                 if (!sesionApp.demo) TextButton({ sesionApp.cerrarSesion() }) { Text("Salir") }
                             }
                         }
                     }
                     Column(Modifier.weight(1f).fillMaxHeight()) {
-                        if (!amplio) BarraSuperior(destinos, onRegistrar = { ir(RutaRegistrar()) }, onBuscar = { buscando = true }, onIr = ::ir, onPrivacidad = { nav.navigate(RutaPrivacidad) }, demo = sesionApp.demo, salir = { sesionApp.cerrarSesion() })
+                        if (!amplio) BarraSuperior(destinos, onRegistrar = { ir(RutaRegistrar()) }, onBuscar = { buscando = true }, onIr = ::ir, onPrivacidad = { nav.navigate(RutaPrivacidad) }, alAtajos = { verAtajos = true }, demo = sesionApp.demo, salir = { sesionApp.cerrarSesion() })
                         NavHost(nav, startDestination = RutaHoy, modifier = Modifier.weight(1f).fillMaxWidth()) {
                             composable<RutaBandeja> { e ->
                                 val r = e.toRoute<RutaBandeja>()
@@ -312,8 +371,8 @@ fun Shell(estudio: EstudioEnVivo) {
                             composable<RutaPrivacidad> { PantallaPrivacidad() }
                             composable<RutaCalculadora> { PantallaCalculadora(alRegistrarNotificacion = { ir(RutaBandeja(nueva = true)) }) }
                             composable<RutaHoy> { PantallaHoy(alAbrir = { nav.navigate(RutaFicha(it)) }, alIr = ::ir, alRegistrar = { nav.navigate(it) }) }
-                            composable<RutaAgenda> { PantallaAgenda(alAbrir = { nav.navigate(RutaFicha(it)) }) }
-                            composable<RutaExpedientes> { PantallaExpedientes(alAbrir = { nav.navigate(RutaFicha(it)) }) }
+                            composable<RutaAgenda> { e -> PantallaAgenda(alAbrir = { nav.navigate(RutaFicha(it)) }, suscribirAlInicio = e.toRoute<RutaAgenda>().suscribir) }
+                            composable<RutaExpedientes> { e -> PantallaExpedientes(alAbrir = { nav.navigate(RutaFicha(it)) }, abrirNuevo = e.toRoute<RutaExpedientes>().nuevo) }
                             composable<RutaFicha> { e ->
                                 val r = e.toRoute<RutaFicha>()
                                 PantallaFicha(
@@ -345,6 +404,7 @@ fun Shell(estudio: EstudioEnVivo) {
                 )
             }
             DialogoBienvenida(alNavegar = ::navegarARuta)
+            if (verAtajos) DialogoAtajos(irA.map { AtajoIr(it.tecla!!, it.texto) }, alCerrar = { verAtajos = false })
             if (audiencia.first) DialogoAudiencia(alCerrar = { audiencia = false to null }, expedienteId = audiencia.second)
         }
     }
@@ -360,7 +420,7 @@ private fun IconoDestino(d: Destino, pendientes: Int) {
 }
 
 @Composable
-private fun BarraSuperior(destinos: List<Destino>, onRegistrar: () -> Unit, onBuscar: () -> Unit, onIr: (Any) -> Unit, onPrivacidad: () -> Unit, demo: Boolean, salir: () -> Unit) {
+private fun BarraSuperior(destinos: List<Destino>, onRegistrar: () -> Unit, onBuscar: () -> Unit, onIr: (Any) -> Unit, onPrivacidad: () -> Unit, alAtajos: () -> Unit, demo: Boolean, salir: () -> Unit) {
     var mas by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -380,6 +440,7 @@ private fun BarraSuperior(destinos: List<Destino>, onRegistrar: () -> Unit, onBu
                 for (d in destinos.filter { !it.pestana && it.ruta !is RutaRegistrar } + listOf(DESTINO_AYUDA, DESTINO_CUENTA)) {
                     DropdownMenuItem(text = { Text(d.texto) }, onClick = { mas = false; onIr(d.ruta) })
                 }
+                DropdownMenuItem(text = { Text("Atajos de teclado") }, onClick = { mas = false; alAtajos() })
                 DropdownMenuItem(text = { Text("Aviso de privacidad") }, onClick = { mas = false; onPrivacidad() })
                 if (!demo) DropdownMenuItem(text = { Text("Salir") }, onClick = { mas = false; salir() })
             }

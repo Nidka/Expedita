@@ -69,5 +69,44 @@ Todas las pantallas de la web ya existen en Compose, enlazadas en `Shell.kt` con
 
 ### Solo web por ahora
 
-- Descargar archivos (Word, CSV, .ics), elegir archivos (importar Excel) y los enlaces `/avance/<token>`: en Android/iOS son `TODO` (hoja de compartir del sistema, selector nativo y dominio público configurable); avisan que no están disponibles.
-- «Ver en mi calendario…» (suscripción al calendario de la agenda): pendiente; `/agenda?suscribir=1` abre la Agenda sin el diálogo.
+- Descargar archivos, elegir archivos y los enlaces `/avance/<token>` ya tienen implementación en Android/iOS (ver secciones Android e iOS), pero sin compilar ni probar (sin Android SDK ni Mac en la máquina de desarrollo).
+- «Ver en mi calendario…» (`SuscribirCalendario`, menú de la Agenda y `/agenda?suscribir=1`): usa `origenApp()` para armar `<origen>/calendario/<clave>.ics`; en Android/iOS `origenApp()` está vacío (TODO: dominio público configurable). El `.ics` lo sirve el worker existente (`../worker/index.ts`), no la app.
+
+## Android
+
+Módulo `:androidApp` (solo con Android SDK): `./gradlew :androidApp:assembleDebug`.
+
+- Plataforma (`composeApp/src/androidMain`): `guardarArchivo` escribe en `cacheDir/compartir` y abre la hoja de compartir (ACTION_SEND + FileProvider `<applicationId>.fileprovider`); `seleccionarArchivo` usa `OpenDocument` del `activityResultRegistry`. Ambos usan la Activity registrada con `inicializarPlataformaAndroid(activity)` (en `MainActivity.onCreate`; se libera en `onDestroy`).
+- Deep links: `https://<dominio público>/avance/<token>` y `/privacidad` (el host sale de `EXPEDITA_URL_PUBLICA`, vía el placeholder de manifiesto `hostPublico`) y `expedita://...` (queda en `enlaceAuthPendiente()`; falta importar la sesión de Supabase desde ese enlace). `rutaInicial()` solo se lee al arrancar la UI.
+- `EXPEDITA_URL_PUBLICA` (env, propiedad de Gradle o `local.properties`, p. ej. `https://app.expedita.pe`) se genera en `BuildConfig` y alimenta `origenApp()` en Android e iOS. Vacío: no se arman enlaces compartibles.
+- App: nombre «Expedita», icono adaptativo (de `public/icono-*.png`), tema sin barra de acción, edge-to-edge, permiso INTERNET.
+- Versión: `EXPEDITA_VERSION_CODE` / `EXPEDITA_VERSION_NAME` (por defecto 1 / 0.1.0).
+- Firma de release (sin secretos en el repo), con variables de entorno `EXPEDITA_KEYSTORE` (ruta al .jks), `EXPEDITA_KEYSTORE_PASSWORD`, `EXPEDITA_KEY_ALIAS`, `EXPEDITA_KEY_PASSWORD`; luego `./gradlew :androidApp:assembleRelease` (o `bundleRelease`).
+
+## iOS
+
+Proyecto Xcode generado con XcodeGen (`iosApp/project.yml`). En un Mac: `brew install xcodegen`, `cd kmp/iosApp`, `xcodegen`, `open iosApp.xcodeproj` y Run (detalle en `iosApp/README.md`).
+
+- `guardarArchivo`: archivo temporal + `UIActivityViewController`; `seleccionarArchivo`: `UIDocumentPickerViewController` (iOS 14+, con copia local) con delegado retenido.
+- Deep links: Swift llama a `EnlacesIos.shared.abrir(url:)` desde `onOpenURL` (esquema `expedita://`; los universal links requieren Associated Domains).
+- Código Android/iOS sin compilar ni probar en la máquina de desarrollo.
+
+## Pendientes cerrados (fase 3, web)
+
+- **Recuperar contraseña / enlaces de correo**: `rutaInicial()` (wasm) devuelve ruta + consulta (+ hash, salvo que traiga `access_token`…) y un `type=recovery` suelto se manda a `/cuenta?recuperar=1`. `App.kt` la lee una vez (`rutaDeArranque`, antes de crear el cliente de Supabase) y el `Shell` la abre al haber sesión (`rutaDeArranquePendiente()`), así `/cuenta?recuperar=1`, `/agenda?suscribir=1`, `/expedientes?nuevo=1`, etc. funcionan como en React. supabase-kt 3.6.0 en wasm ya procesa por sí solo el hash/`?code=` de la URL al iniciar el plugin Auth (`setupPlatform`/`parseSessionFromUrl`/`replaceCurrentUrl`, flujo implícito por defecto, igual que supabase-js con `detectSessionInUrl`), así que no hace falta configurar nada más; `awaitInitialization()` espera a que la sesión esté importada.
+- **Leer PDF de la resolución** (Notificaciones → Nueva notificación): igual que React, el PDF (máx. 8 MB) se envía en base64 a la función de Claude (`ia.analizarResolucion`); no se extrae texto en el cliente, así que no hay dependencias npm. Usa `seleccionarArchivo`, por lo que depende de que exista el selector en la plataforma.
+- **WhatsApp**: botón «Subir el chat exportado (.txt)» (React solo admite .txt, no .zip).
+- **Atajos de teclado** (`ui/Atajos.kt` + `Shell.kt`): `G` y letra (h n a v o e s l p r i c y), `R/N/E/A` para crear, `/` buscar, `?` ayuda, `T` tema, Ctrl/⌘+K. No actúan con un cuadro de diálogo abierto ni mientras un campo de texto consume la tecla. «Atajos» en el menú lateral y en «Más».
+- **Tipografía**: Plus Jakarta Sans variable (`composeResources/font/plus_jakarta_sans.ttf`, de google/fonts; licencia SIL OFL 1.1 en `composeResources/files/OFL-PlusJakartaSans.txt`) aplicada a todo el `Typography` de Material 3 (`tema/Tipografia.kt`).
+- **Hora de audiencia**: `CampoHora` admite escribir `HH:MM` o elegir con el reloj Material 3 (ícono a la derecha).
+
+## Despliegue web
+
+La salida web es estática (HTML + JS + `.wasm`). Opciones:
+
+1. Construir: `./gradlew :composeApp:prepararDespliegueWeb` deja una carpeta lista en `composeApp/build/despliegue-web` (producción, sin mapas de código; incluye `_headers`, `_redirects`, `manifest.webmanifest` e iconos copiados de `public/`). Para conectar con Supabase real, define `EXPEDITA_SUPABASE_URL` y `EXPEDITA_SUPABASE_ANON_KEY` antes de compilar (ver «Configuración de Supabase»); sin ellas la web queda en modo demo.
+2. **Cloudflare Pages** (sin Worker): `npx wrangler pages deploy kmp/composeApp/build/despliegue-web --project-name expedita-kmp` o subir la carpeta desde el panel. `_redirects` (`/* /index.html 200`) hace que `/avance/<token>` y `/cuenta?recuperar=1` abran la app; `_headers` fija `Content-Type: application/wasm` y la CSP (`script-src 'self' 'wasm-unsafe-eval'`, Supabase y Google Apps Script en `connect-src`). Limitación: sin Worker no existe `/calendario/<clave>.ics`.
+3. **Cloudflare Workers** (como la web React, con el calendario .ics): `npx wrangler deploy --config kmp/wrangler.jsonc` desde la raíz del repositorio; reutiliza `worker/index.ts` y sirve la carpeta anterior con SPA fallback.
+4. En Supabase → Authentication → URL Configuration, añade el dominio nuevo a *Redirect URLs* (incluye `https://<dominio>/cuenta?recuperar=1`) para que los enlaces de correo vuelvan a la web KMP.
+
+El flujo `.github/workflows/kmp-web.yml` compila la web en cada push a `kmp` (y a mano) y sube la carpeta desplegable como artefacto `expedita-web-kmp`; no despliega ni usa secretos (acepta las variables públicas `EXPEDITA_SUPABASE_URL` y `EXPEDITA_SUPABASE_ANON_KEY` del repositorio).

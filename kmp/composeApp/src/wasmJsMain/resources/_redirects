@@ -1,0 +1,2 @@
+# Aplicación de una sola página: /avance/<token>, /cuenta?recuperar=1, etc. abren index.html
+/*  /index.html  200

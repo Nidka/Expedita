@@ -1,0 +1,43 @@
+# Compila la versión web (Kotlin/Wasm) de la rama kmp y guarda la carpeta lista para desplegar como artefacto.
+# No despliega nada ni usa secretos: la publicación en Cloudflare se hace a mano (ver kmp/README.md, «Despliegue web»).
+# Para probar con Supabase real, define EXPEDITA_SUPABASE_URL y EXPEDITA_SUPABASE_ANON_KEY como variables del repositorio
+# (Settings → Secrets and variables → Actions → Variables); son públicas por diseño. Sin ellas, la web queda en modo demo.
+name: Web KMP
+
+on:
+  push:
+    branches: [kmp]
+    paths: ['kmp/**', '.github/workflows/kmp-web.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: kmp
+    env:
+      EXPEDITA_SUPABASE_URL: ${{ vars.EXPEDITA_SUPABASE_URL }}
+      EXPEDITA_SUPABASE_ANON_KEY: ${{ vars.EXPEDITA_SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Pruebas del módulo compartido
+        run: ./gradlew :shared:jvmTest --no-daemon
+      - name: Compilar la web de producción
+        run: ./gradlew :composeApp:wasmJsBrowserDistribution :composeApp:prepararDespliegueWeb --no-daemon
+      - name: Subir la carpeta desplegable
+        uses: actions/upload-artifact@v4
+        with:
+          name: expedita-web-kmp
+          path: kmp/composeApp/build/despliegue-web
+          if-no-files-found: error
+          retention-days: 14

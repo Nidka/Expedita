@@ -147,6 +147,7 @@ fun TemaExpedita(oscuro: Boolean = isSystemInDarkTheme(), contenido: @Composable
         MaterialTheme(
             colorScheme = if (oscuro) OscuroEsquema else ClaroEsquema,
             shapes = Formas,
+            typography = tipografiaExpedita(familiaExpedita()),
             content = contenido,
         )
     }

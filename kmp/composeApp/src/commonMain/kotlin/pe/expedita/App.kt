@@ -32,6 +32,7 @@ import pe.expedita.ui.avance.PantallaAvance
 import pe.expedita.ui.plataforma.rutaInicial
 import pe.expedita.ui.privacidad.PantallaPrivacidad
 import pe.expedita.ui.rutaPublicaDesdePath
+import pe.expedita.ui.rutaDesdePath
 import pe.expedita.ui.acceso.PantallaAcceso
 import pe.expedita.ui.acceso.PantallaCrearEstudio
 import pe.expedita.ui.componentes.Cargando
@@ -45,7 +46,11 @@ import pe.expedita.ui.tema.TemaExpedita
  */
 @Composable
 fun App(urlRedireccion: String? = null) {
-    TemaExpedita {
+    // Se lee antes de crear el cliente de Supabase, que limpia la dirección tras importar la sesión del enlace.
+    remember { rutaDeArranque }
+    var oscuroManual by remember { mutableStateOf<Boolean?>(null) }
+    val oscuro = oscuroManual ?: androidx.compose.foundation.isSystemInDarkTheme()
+    TemaExpedita(oscuro) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             val alcance = rememberCoroutineScope()
             var sesionApp by remember { mutableStateOf<SesionApp?>(null) }
@@ -78,7 +83,7 @@ fun App(urlRedireccion: String? = null) {
                     Text(fallo!!, color = MaterialTheme.colorScheme.error)
                 }
                 s == null -> Cargando()
-                else -> CompositionLocalProvider(LocalSesionApp provides s) { Raiz(s) }
+                else -> CompositionLocalProvider(LocalSesionApp provides s, pe.expedita.ui.LocalAlternarTema provides { oscuroManual = !oscuro }) { Raiz(s) }
             }
         }
     }
@@ -88,7 +93,7 @@ fun App(urlRedireccion: String? = null) {
 private fun Raiz(s: SesionApp) {
     val estado by s.estado.collectAsState()
     // Rutas públicas: se resuelven antes del inicio de sesión (el enlace de avance del cliente no pide cuenta).
-    var publica by remember { mutableStateOf(rutaPublicaDesdePath(rutaInicial())) }
+    var publica by remember { mutableStateOf(rutaPublicaDesdePath(rutaDeArranque)) }
     when (val p = publica) {
         is RutaPublica.Avance -> return PantallaAvance(s.c, p.token)
         RutaPublica.Privacidad -> return Column(Modifier.fillMaxSize()) {
@@ -103,4 +108,16 @@ private fun Raiz(s: SesionApp) {
         is EstadoSesion.SinEstudio -> PantallaCrearEstudio(s.c, e.email, alCrear = s::comprobar, alCambiarCuenta = s::cerrarSesion)
         is EstadoSesion.Dentro -> Shell(e.estudio)
     }
+}
+
+/** Dirección con la que se abrió la app (ruta + consulta + hash en web), leída una sola vez. */
+internal val rutaDeArranque: String by lazy { rutaInicial() }
+
+private var arranqueConsumido = false
+
+/** Ruta tipada a la que llevar a la persona al entrar, una sola vez por arranque (p. ej. `/cuenta?recuperar=1` tras el enlace de recuperación). */
+internal fun rutaDeArranquePendiente(): Any? {
+    if (arranqueConsumido) return null
+    arranqueConsumido = true
+    return rutaDesdePath(rutaDeArranque)?.takeIf { it != pe.expedita.ui.RutaHoy && it != pe.expedita.ui.RutaPrivacidad }
 }

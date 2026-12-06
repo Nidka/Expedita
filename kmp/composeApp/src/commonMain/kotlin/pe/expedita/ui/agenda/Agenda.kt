@@ -146,13 +146,14 @@ class AgendaEstado(hoy: LocalDate) {
 }
 
 @Composable
-fun PantallaAgenda(alAbrir: (String) -> Unit) {
+fun PantallaAgenda(alAbrir: (String) -> Unit, suscribirAlInicio: Boolean = false) {
     val d by LocalEstudio.current.datos.collectAsState()
     val avisar = LocalAvisar.current
     val uri = LocalUriHandler.current
     val programar = LocalProgramarAudiencia.current
     var editando by remember { mutableStateOf<Audiencia?>(null) }
     var menu by remember { mutableStateOf(false) }
+    var suscribir by remember { mutableStateOf(suscribirAlInicio) }
     val estado = remember { AgendaEstado(d.hoy) }
     val primero by estado.mes.collectAsState()
     val items = remember(d) { eventos(d) }
@@ -182,6 +183,7 @@ fun PantallaAgenda(alAbrir: (String) -> Unit) {
                             Box {
                                 IconButton({ menu = true }) { Icon(Iconos.Mas, contentDescription = "Más opciones") }
                                 DropdownMenu(menu, { menu = false }) {
+                                    DropdownMenuItem(text = { Text("Ver en mi calendario…") }, onClick = { menu = false; suscribir = true })
                                     DropdownMenuItem(text = { Text("Descargar archivo .ics") }, onClick = { menu = false; exportar() })
                                 }
                             }
@@ -222,6 +224,7 @@ fun PantallaAgenda(alAbrir: (String) -> Unit) {
             }
         }
     }
+    if (suscribir) SuscribirCalendario(alCerrar = { suscribir = false })
     editando?.let { DialogoAudiencia(alCerrar = { editando = null }, existente = it) }
 }
 

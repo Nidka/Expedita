@@ -1,12 +1,23 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es-PE">
 <head>
     <meta charset="UTF-8">
     <!-- Raíz fija: las rutas públicas como /avance/<token> también cargan los recursos desde aquí. -->
     <base href="/">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="/favicon.png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="apple-mobile-web-app-title" content="Expedita">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="description" content="Expedita: procuración judicial para estudios de abogados en Perú. Plazos, notificaciones, agenda y visitas.">
+    <meta name="theme-color" content="#F4F2EE" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0F1419" media="(prefers-color-scheme: dark)">
+    <meta name="robots" content="noindex, nofollow">
     <title>Expedita</title>
-    <style>html, body { margin: 0; height: 100%; }</style>
+    <style>
+        html, body { margin: 0; height: 100%; background: #F4F2EE; }
+        @media (prefers-color-scheme: dark) { html, body { background: #0F1419; } }
+    </style>
     <script type="application/javascript" src="expedita.js"></script>
 </head>
 <body></body>

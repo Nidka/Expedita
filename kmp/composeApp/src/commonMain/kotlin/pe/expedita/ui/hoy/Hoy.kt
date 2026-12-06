@@ -152,7 +152,7 @@ fun PantallaHoy(alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (Ru
                                 LeyendaPunto(ExpeditaTema.colores.ocre, "Plazos"); LeyendaPunto(ExpeditaTema.colores.azulPj, "Audiencias"); LeyendaPunto(ExpeditaTema.colores.exito, "Visitas")
                             }
                         },
-                    ) { Semana(d, { alIr(RutaAgenda) }) }
+                    ) { Semana(d, { alIr(RutaAgenda()) }) }
                     if (amplio) {
                         Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(32.dp)) {
@@ -200,9 +200,9 @@ private fun Resumen(notificaciones: Int, vencidos: Int, porVencer: Int, sinMov: 
     class Dato(val etiqueta: String, val valor: Int, val destino: Any?, val rojo: Boolean = false, val ambar: Boolean = false)
     val datos = listOf(
         Dato("notificaciones pendientes", notificaciones, RutaBandeja(), ambar = true),
-        Dato("plazos vencidos", vencidos, RutaAgenda, rojo = true),
-        Dato("vencen en 3 días hábiles", porVencer, RutaAgenda, ambar = true),
-        Dato("sin movimiento", sinMov, RutaExpedientes),
+        Dato("plazos vencidos", vencidos, RutaAgenda(), rojo = true),
+        Dato("vencen en 3 días hábiles", porVencer, RutaAgenda(), ambar = true),
+        Dato("sin movimiento", sinMov, RutaExpedientes()),
         Dato("por revisar en el CEJ", porRevisar, RutaRonda),
     ).filter { it.valor > 0 }
     if (datos.isEmpty()) return
@@ -290,7 +290,7 @@ private fun FilaPendiente(p: Pendiente, d: Datos, alAbrir: (String) -> Unit, alI
             }
         },
         alPulsar = p.expedienteId?.let { id -> { alAbrir(id) } }
-            ?: { alIr(if (p.tipo == TipoPendiente.VISITA) RutaVisitas else RutaAgenda) },
+            ?: { alIr(if (p.tipo == TipoPendiente.VISITA) RutaVisitas else RutaAgenda()) },
     )
 }
 
@@ -354,7 +354,7 @@ private fun ColumnaLateral(
     Seccion(
         "Audiencias",
         cantidad = audiencias.size.takeIf { it > 0 },
-        accion = { TextButton({ alIr(RutaAgenda) }) { Text("Ver agenda") } },
+        accion = { TextButton({ alIr(RutaAgenda()) }) { Text("Ver agenda") } },
     ) {
         if (audiencias.isEmpty()) {
             Text("Sin audiencias programadas.", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

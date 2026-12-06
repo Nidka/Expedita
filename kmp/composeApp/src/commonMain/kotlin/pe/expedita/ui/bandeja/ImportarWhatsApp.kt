@@ -14,6 +14,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import pe.expedita.ui.plataforma.seleccionarArchivo
+import pe.expedita.ui.plataforma.seleccionarArchivoDisponible
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -196,7 +198,7 @@ fun ImportarWhatsApp(alCerrar: () -> Unit) {
     DialogoForm(
         "Registrar acciones desde WhatsApp",
         alCerrar,
-        "En el grupo del estudio: menú ⋮ → Más → Exportar chat → Sin archivos. Pega aquí el texto. Claude propone una acción por mensaje y tú eliges cuáles registrar.",
+        "En el grupo del estudio: menú ⋮ → Más → Exportar chat → Sin archivos. Pega aquí el texto o sube el archivo .txt. Claude propone una acción por mensaje y tú eliges cuáles registrar.",
         pie = {
             TextButton(if (ps != null) ({ propuestas = null }) else alCerrar) { Text(if (ps != null) "Volver" else "Cancelar") }
             if (ps != null) {
@@ -216,6 +218,16 @@ fun ImportarWhatsApp(alCerrar: () -> Unit) {
                 minLines = 5,
                 maxLines = 10,
             )
+            OutlinedButton(
+                {
+                    seleccionarArchivo(".txt,text/plain") { _, bytes ->
+                        texto = bytes.decodeToString()
+                        propuestas = null
+                        autores = null
+                    }
+                },
+                enabled = seleccionarArchivoDisponible,
+            ) { Text(if (seleccionarArchivoDisponible) "Subir el chat exportado (.txt)" else "Subir archivos aún no está disponible en esta plataforma.") }
             if (mensajes.isNotEmpty()) {
                 CampoFecha(desde, { desde = it }, "Mensajes desde", Modifier.fillMaxWidth(), maximo = d.hoy)
                 Text("Quién los escribió", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium))

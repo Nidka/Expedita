@@ -13,7 +13,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -148,7 +152,8 @@ fun CampoFechaTexto(
     )
 }
 
-/** Hora «HH:MM» (hora de Lima). Acepta solo dígitos y los dos puntos. */
+/** Hora «HH:MM» (hora de Lima): se escribe o se elige con el reloj de Material 3 (ícono a la derecha). */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CampoHora(
     valor: String,
@@ -157,6 +162,7 @@ fun CampoHora(
     etiqueta: String = "Hora (Lima, opcional)",
     error: String? = null,
 ) {
+    var abierto by remember { mutableStateOf(false) }
     OutlinedTextField(
         valor,
         { t -> alCambiar(t.filter { it.isDigit() || it == ':' }.take(5)) },
@@ -165,9 +171,35 @@ fun CampoHora(
         placeholder = { Text("HH:MM") },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        trailingIcon = {
+            IconButton({ abierto = true }) { Icon(Iconos.Posponer, contentDescription = "Elegir hora") }
+        },
         isError = error != null,
         supportingText = error?.let { { Text(it) } },
     )
+    if (abierto) {
+        val partes = valor.split(":")
+        val h0 = if (horaValida(valor)) partes[0].toInt() else 9
+        val m0 = if (horaValida(valor)) partes[1].toInt() else 0
+        val estado = rememberTimePickerState(initialHour = h0, initialMinute = m0, is24Hour = true)
+        AlertDialog(
+            onDismissRequest = { abierto = false },
+            title = { Text("Elegir hora (Lima)") },
+            text = { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TimePicker(estado) } },
+            confirmButton = {
+                TextButton({
+                    alCambiar("${estado.hour.toString().padStart(2, '0')}:${estado.minute.toString().padStart(2, '0')}")
+                    abierto = false
+                }) { Text("Aceptar") }
+            },
+            dismissButton = {
+                Row {
+                    if (valor.isNotEmpty()) TextButton({ alCambiar(""); abierto = false }) { Text("Quitar hora") }
+                    TextButton({ abierto = false }) { Text("Cancelar") }
+                }
+            },
+        )
+    }
 }
 
 /** `HH:MM` válido (00:00–23:59). */

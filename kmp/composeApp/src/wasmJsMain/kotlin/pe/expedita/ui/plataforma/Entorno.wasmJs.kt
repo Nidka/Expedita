@@ -34,7 +34,17 @@ actual fun seleccionarArchivo(extensiones: String, alElegir: (nombre: String, by
     }
 }
 
-@JsFun("() => { const h = globalThis.location.hash || ''; return h.startsWith('#/') ? h.slice(1) : globalThis.location.pathname; }")
+@JsFun(
+    """() => {
+        const l = globalThis.location, h = l.hash || '';
+        if (h.startsWith('#/')) return h.slice(1);
+        // Enlace de recuperación que cayó en otra ruta (p. ej. el Site URL de Supabase): llévalo a «Mi cuenta».
+        if (/[#&]type=recovery(&|$)/.test(h) || /[?&]type=recovery(&|$)/.test(l.search)) return '/cuenta?recuperar=1';
+        // Ruta + consulta (+ hash, salvo que traiga credenciales de Supabase: las consume la biblioteca de autenticación).
+        const credenciales = /(access_token|refresh_token|error_description|provider_token)=/.test(h);
+        return l.pathname + l.search + (h && !credenciales ? h : '');
+    }""",
+)
 private external fun rutaInicialJs(): JsString
 
 actual fun rutaInicial(): String = rutaInicialJs().toString()

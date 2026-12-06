@@ -1,0 +1,19 @@
+# Cabeceras de seguridad (adaptadas de public/_headers de la web React).
+# Compose/Wasm necesita 'wasm-unsafe-eval' (compilar WebAssembly) y estilos en línea; nada más se relaja.
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Robots-Tag: noindex, nofollow
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self' data: blob: https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; manifest-src 'self'
+
+# Los módulos WebAssembly deben servirse con este tipo para compilarse en streaming.
+/*.wasm
+  Content-Type: application/wasm
+  Cache-Control: public, max-age=0, must-revalidate
+
+# El JavaScript de arranque no lleva huella en el nombre: siempre se revalida.
+/*.js
+  Cache-Control: public, max-age=0, must-revalidate
