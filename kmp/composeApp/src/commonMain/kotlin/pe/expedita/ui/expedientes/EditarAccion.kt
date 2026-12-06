@@ -1,8 +1,8 @@
 package pe.expedita.ui.expedientes
 
+import pe.expedita.ui.componentes.CampoTextoLargo
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import pe.expedita.ui.tema.ExpeditaTema
 import pe.expedita.ui.componentes.BotonContorno
@@ -93,7 +93,7 @@ fun EditarAccion(accion: Accion, alCerrar: () -> Unit) {
     ) {
         CampoFecha(fecha, { fecha = it }, "Fecha", Modifier.fillMaxWidth())
         Selector("Tipo", tipo, TIPOS_ACCION, { it.texto }, Modifier.fillMaxWidth()) { tipo = it }
-        OutlinedTextField(descripcion, { descripcion = it }, Modifier.fillMaxWidth(), label = { Text("Detalle") }, minLines = 3)
+        CampoTextoLargo(descripcion, { descripcion = it }, "Detalle", minLineas = 3)
         CampoTexto(responsable, { responsable = it }, "Responsable", Modifier.fillMaxWidth())
         CampoTexto(cargo, { cargo = it }, "N.° de cargo (opcional)", Modifier.fillMaxWidth())
         CampoTexto(proxima, { proxima = it }, "Próxima acción (opcional)", Modifier.fillMaxWidth())

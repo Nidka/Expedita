@@ -1,5 +1,7 @@
 package pe.expedita.ui.bandeja
 
+import pe.expedita.ui.esCompacto
+import pe.expedita.ui.componentes.CampoTextoLargo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 
-import androidx.compose.material3.OutlinedTextField
 import pe.expedita.ui.componentes.BotonContorno
 import pe.expedita.ui.componentes.BotonPrimario
 import pe.expedita.ui.componentes.BotonTexto
@@ -226,7 +227,7 @@ private fun FilaNotificacion(
     alAtendida: () -> Unit,
     alReabrir: () -> Unit,
 ) {
-    val compacta = !LocalAnchoAmplio.current
+    val compacta = esCompacto()
     val restantes = n.vencimiento?.let { d.calendario.habilesEntre(d.hoy, it) }
     val exp = n.expedienteId?.let { d.expPorId[it] }
     val (tipo, textoEstado) = when {
@@ -392,7 +393,7 @@ fun NuevaNotificacion(alCerrar: () -> Unit) {
             BotonPrimario(if (guardando) "Guardando…" else "Guardar notificación", ::guardar, habilitado = !guardando && num != null && asunto.isNotBlank())
         },
     ) {
-        OutlinedTextField(texto, { texto = it }, Modifier.fillMaxWidth(), label = { Text("Texto del correo (opcional)") }, minLines = 4, maxLines = 8)
+        CampoTextoLargo(texto, { texto = it }, "Texto del correo (opcional)", minLineas = 4, maxLineas = 8)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BotonContorno("Extraer datos", ::extraer)
             BotonContorno(if (analizando) "Analizando…" else "Analizar con Claude", ::analizar, habilitado = !analizando)
@@ -417,7 +418,7 @@ fun NuevaNotificacion(alCerrar: () -> Unit) {
             )
         }
         CampoFecha(manual, { manual = it }, "Vencimiento fijado por la resolución", Modifier.fillMaxWidth(), ayuda = "Solo si la resolución fija un plazo propio; reemplaza al cálculo.", opcional = true)
-        OutlinedTextField(resumen, { resumen = it }, Modifier.fillMaxWidth(), label = { Text("Resumen (opcional)") }, minLines = 2)
+        CampoTextoLargo(resumen, { resumen = it }, "Resumen (opcional)", minLineas = 2)
     }
 }
 
@@ -493,5 +494,5 @@ fun DefinirPlazo(notificacion: Notificacion, alCerrar: () -> Unit) {
 /** En escritorio las filas se agrupan en una lista con borde; en celular cada plazo es su tarjeta. */
 @Composable
 private fun ListaPlazos(contenido: @Composable () -> Unit) {
-    if (LocalAnchoAmplio.current) Lista { contenido() } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { contenido() }
+    if (!esCompacto()) Lista { contenido() } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { contenido() }
 }

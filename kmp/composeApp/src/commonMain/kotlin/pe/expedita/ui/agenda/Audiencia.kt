@@ -1,7 +1,7 @@
 package pe.expedita.ui.agenda
 
+import pe.expedita.ui.componentes.CampoTextoLargo
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import pe.expedita.ui.tema.ExpeditaTema
 import pe.expedita.ui.componentes.BotonContorno
@@ -126,6 +126,6 @@ fun DialogoAudiencia(alCerrar: () -> Unit, expedienteId: String? = null, existen
             "Estado", estado, EstadoAudiencia.entries,
             { it.valor.replaceFirstChar { c -> c.uppercase() } }, Modifier.fillMaxWidth(),
         ) { estado = it }
-        OutlinedTextField(notas, { notas = it }, Modifier.fillMaxWidth(), label = { Text("Notas (opcional)") }, minLines = 2)
+        CampoTextoLargo(notas, { notas = it }, "Notas (opcional)", minLineas = 2)
     }
 }

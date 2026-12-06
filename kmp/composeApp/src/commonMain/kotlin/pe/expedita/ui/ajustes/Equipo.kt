@@ -1,5 +1,6 @@
 package pe.expedita.ui.ajustes
 
+import pe.expedita.ui.esCompacto
 import pe.expedita.ui.componentes.BotonDestructivo
 import pe.expedita.ui.componentes.BotonPrimario
 import pe.expedita.ui.componentes.BotonTexto
@@ -105,20 +106,27 @@ internal fun PestanaEquipo() {
                 TituloTarjeta("Miembros")
                 for (m in miembros) {
                     val yo = m.userId == d.sesion.miembro.userId
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Column(Modifier.weight(1f)) {
-                            Text(m.nombre, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
-                            Text(m.email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val compacto = esCompacto()
+                        val controles: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+                            Selector(
+                                "Rol",
+                                m.rol,
+                                listOf(Rol.ADMIN, Rol.ABOGADO),
+                                ::nombreRol,
+                                if (compacto) Modifier.weight(1f) else Modifier.width(150.dp),
+                                habilitado = !yo,
+                            ) { r -> accion { c.equipo.cambiarRol(m.id, r); avisar("Rol actualizado"); cargar() } }
+                            if (!yo) BotonDestructivo("Quitar", { quitando = m })
                         }
-                        Selector(
-                            "Rol",
-                            m.rol,
-                            listOf(Rol.ADMIN, Rol.ABOGADO),
-                            ::nombreRol,
-                            Modifier.width(150.dp),
-                            habilitado = !yo,
-                        ) { r -> accion { c.equipo.cambiarRol(m.id, r); avisar("Rol actualizado"); cargar() } }
-                        if (!yo) BotonDestructivo("Quitar", { quitando = m })
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(Modifier.weight(1f)) {
+                                Text(m.nombre, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                Text(m.email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            }
+                            if (!compacto) controles()
+                        }
+                        if (compacto) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) { controles() }
                     }
                     Separador()
                 }

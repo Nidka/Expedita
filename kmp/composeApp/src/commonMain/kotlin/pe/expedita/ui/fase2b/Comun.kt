@@ -29,7 +29,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -119,6 +118,10 @@ fun Dialogo(
     botones: @Composable () -> Unit,
     contenido: @Composable () -> Unit,
 ) {
+    if (pe.expedita.ui.esCompacto()) {
+        pe.expedita.ui.componentes.DialogoForm(titulo, alCerrar, descripcion, pie = { botones() }) { contenido() }
+        return
+    }
     AlertDialog(
         onDismissRequest = alCerrar,
         title = { Text(titulo) },
@@ -142,6 +145,8 @@ fun Confirmar(
     destructivo: Boolean = false,
 ) {
     AlertDialog(
+        modifier = modificadorConfirmacion(),
+        properties = propiedadesConfirmacion(),
         onDismissRequest = alCancelar,
         text = { Text(texto) },
         confirmButton = {
@@ -253,7 +258,7 @@ fun <T> Pestanas(opciones: List<T>, elegida: T, texto: (T) -> String, alElegir: 
         for (o in opciones) {
             val activa = o == elegida
             Column(
-                Modifier.heightIn(min = 44.dp).clickable { alElegir(o) },
+                Modifier.heightIn(min = if (pe.expedita.ui.esCompacto()) 48.dp else 44.dp).clickable { alElegir(o) },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
@@ -268,3 +273,12 @@ fun <T> Pestanas(opciones: List<T>, elegida: T, texto: (T) -> String, alElegir: 
         }
     }
 }
+
+/** Confirmaciones cortas: en compacto ocupan todo el ancho con 16 dp de margen; en el resto, el ancho estándar. */
+@Composable
+fun modificadorConfirmacion(): Modifier =
+    if (pe.expedita.ui.esCompacto()) Modifier.fillMaxWidth().padding(horizontal = 16.dp) else Modifier
+
+@Composable
+fun propiedadesConfirmacion(): androidx.compose.ui.window.DialogProperties =
+    if (pe.expedita.ui.esCompacto()) androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false) else androidx.compose.ui.window.DialogProperties()

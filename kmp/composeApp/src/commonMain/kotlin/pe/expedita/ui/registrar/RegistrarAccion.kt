@@ -1,6 +1,8 @@
 package pe.expedita.ui.registrar
 
 
+import pe.expedita.ui.componentes.ChipFiltro
+import pe.expedita.ui.componentes.CampoTextoLargo
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,10 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import pe.expedita.ui.tema.ExpeditaTema
 import pe.expedita.ui.componentes.BotonContorno
@@ -247,20 +247,11 @@ fun PantallaRegistrar(ruta: RutaRegistrar, alTerminar: (Id) -> Unit, alCancelar:
                             Selector("Tipo de acción", f.tipo, TIPOS_ACCION, { it.texto }, Modifier.widthIn(min = 240.dp, max = 420.dp), alElegir = estado::tipo)
                         }
 
-                        OutlinedTextField(
-                            f.descripcion,
-                            estado::descripcion,
-                            Modifier.fillMaxWidth(),
-                            label = { Text("Detalle") },
-                            placeholder = { Text("Ej.: Se presentó escrito solicitando se expida sentencia.") },
-                            minLines = 3,
-                            isError = f.errores["descripcion"] != null,
-                            supportingText = f.errores["descripcion"]?.let { { Text(it) } },
-                        )
+                        CampoTextoLargo(f.descripcion, estado::descripcion, "Detalle", placeholder = "Ej.: Se presentó escrito solicitando se expida sentencia.", minLineas = 3, error = f.errores["descripcion"])
                         val frases = FRASES_POR_TIPO[f.tipo].orEmpty()
                         if (frases.isNotEmpty()) {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                for (fr in frases) AssistChip(onClick = { estado.agregarFrase(fr) }, label = { Text(fr) })
+                                for (fr in frases) ChipFiltro(fr, false, { estado.agregarFrase(fr) })
                             }
                         }
 

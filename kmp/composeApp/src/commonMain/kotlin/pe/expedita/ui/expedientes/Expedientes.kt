@@ -1,5 +1,8 @@
 package pe.expedita.ui.expedientes
 
+import pe.expedita.ui.componentes.DialogoForm
+import pe.expedita.ui.esCompacto
+import pe.expedita.ui.componentes.ChipFiltro
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -12,10 +15,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import pe.expedita.ui.componentes.BotonContorno
 import pe.expedita.ui.componentes.BotonPrimario
@@ -165,9 +166,10 @@ fun PantallaExpedientes(alAbrir: (String) -> Unit, abrirNuevo: Boolean = false) 
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Selector("Estado", f.estado, FiltroEstado.entries, { it.texto }, Modifier.width(220.dp)) { v -> estado.cambiar { it.copy(estado = v) } }
-                        Selector("Distrito judicial", f.distrito, listOf("") + distritos, { it.ifEmpty { "Todos los distritos" } }, Modifier.width(220.dp)) { v -> estado.cambiar { it.copy(distrito = v) } }
-                        Selector("Ordenar", f.orden, Orden.entries, { it.texto }, Modifier.width(220.dp)) { v -> estado.cambiar { it.copy(orden = v) } }
+                        val selW = if (esCompacto()) Modifier.fillMaxWidth() else Modifier.width(220.dp)
+                        Selector("Estado", f.estado, FiltroEstado.entries, { it.texto }, selW) { v -> estado.cambiar { it.copy(estado = v) } }
+                        Selector("Distrito judicial", f.distrito, listOf("") + distritos, { it.ifEmpty { "Todos los distritos" } }, selW) { v -> estado.cambiar { it.copy(distrito = v) } }
+                        Selector("Ordenar", f.orden, Orden.entries, { it.texto }, selW) { v -> estado.cambiar { it.copy(orden = v) } }
                     }
                     LazyRow(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         item { Carpeta("Todas", base.size, busqueda.isEmpty() && f.carpeta.isEmpty()) { estado.cambiar { it.copy(carpeta = "", busqueda = "") } } }
@@ -226,11 +228,7 @@ fun PantallaExpedientes(alAbrir: (String) -> Unit, abrirNuevo: Boolean = false) 
 
 @Composable
 private fun Carpeta(texto: String, n: Int, activa: Boolean, alPulsar: () -> Unit) {
-    FilterChip(
-        selected = activa,
-        onClick = alPulsar,
-        label = { Text("$texto  $n", maxLines = 1) },
-    )
+    ChipFiltro("$texto  $n", activa, alPulsar)
 }
 
 @Composable
@@ -277,20 +275,11 @@ private fun DialogoAgregar(alCerrar: () -> Unit, alAgregar: (String) -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var guardando by remember { mutableStateOf(false) }
 
-    AlertDialog(
-        onDismissRequest = { if (!guardando) alCerrar() },
-        title = { Text("Agregar expediente") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Basta el número del Poder Judicial; la vía se deduce sola.", style = MaterialTheme.typography.bodySmall, color = ExpeditaTema.colores.grafito)
-                CampoTexto(numero, { numero = it; error = null }, "Número de expediente", Modifier.fillMaxWidth(), placeholder = "00000-0000-0-0000-JR-CI-00", error = error, mono = true)
-                CampoTexto(codigo, { codigo = it }, "Código interno (opcional)", Modifier.fillMaxWidth())
-                CampoTexto(cliente, { cliente = it }, "Cliente (opcional)", Modifier.fillMaxWidth())
-                CampoTexto(materia, { materia = it }, "Materia (opcional)", Modifier.fillMaxWidth())
-                CampoTexto(organo, { organo = it }, "Juzgado / órgano (opcional)", Modifier.fillMaxWidth())
-            }
-        },
-        confirmButton = {
+    DialogoForm(
+        "Agregar expediente",
+        { if (!guardando) alCerrar() },
+        pie = {
+            BotonTexto("Cancelar", alCerrar, habilitado = !guardando)
             BotonPrimario(
                 if (guardando) "Guardando…" else "Agregar",
                 habilitado = !guardando,
@@ -309,6 +298,12 @@ private fun DialogoAgregar(alCerrar: () -> Unit, alAgregar: (String) -> Unit) {
                 },
             )
         },
-        dismissButton = { BotonTexto("Cancelar", alCerrar, habilitado = !guardando) },
-    )
+    ) {
+        Text("Basta el número del Poder Judicial; la vía se deduce sola.", style = MaterialTheme.typography.bodySmall, color = ExpeditaTema.colores.grafito)
+        CampoTexto(numero, { numero = it; error = null }, "Número de expediente", Modifier.fillMaxWidth(), placeholder = "00000-0000-0-0000-JR-CI-00", error = error, mono = true)
+        CampoTexto(codigo, { codigo = it }, "Código interno (opcional)", Modifier.fillMaxWidth())
+        CampoTexto(cliente, { cliente = it }, "Cliente (opcional)", Modifier.fillMaxWidth())
+        CampoTexto(materia, { materia = it }, "Materia (opcional)", Modifier.fillMaxWidth())
+        CampoTexto(organo, { organo = it }, "Juzgado / órgano (opcional)", Modifier.fillMaxWidth())
+    }
 }

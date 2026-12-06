@@ -103,9 +103,12 @@ fun Michi(pose: Pose, modifier: Modifier = Modifier, descripcion: String? = null
 @Composable
 fun Pagina(modifier: Modifier = Modifier, contenido: @Composable () -> Unit) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        Box(Modifier.widthIn(max = 1080.dp).fillMaxWidth().padding(horizontal = if (LocalAnchoAmplio.current) 24.dp else 16.dp)) { contenido() }
+        Box(Modifier.widthIn(max = pe.expedita.ui.anchoMaximo()).fillMaxWidth().padding(horizontal = pe.expedita.ui.margenLateral())) { contenido() }
     }
 }
+
+/** Acción secundaria del encabezado: botón en pantallas anchas, ítem del menú «⋯» en compacto. */
+data class AccionMenu(val texto: String, val alPulsar: () -> Unit, val icono: ImageVector? = null, val destructiva: Boolean = false)
 
 /** Encabezado de pantalla: título, descripción y una acción principal a la derecha. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -119,7 +122,65 @@ fun EncabezadoPagina(
     ayuda: String? = null,
     /** Línea pequeña en Grafito sobre el título (p. ej. la fecha de hoy). */
     fecha: String? = null,
+    /** Acciones no principales: botones junto a [acciones] en pantallas anchas; en compacto van al menú «⋯». */
+    accionesSecundarias: List<AccionMenu> = emptyList(),
 ) {
+    val compacto = pe.expedita.ui.esCompacto()
+    var menuAbierto by remember { mutableStateOf(false) }
+    var ayudaAbierta by remember { mutableStateOf(false) }
+    val navegar = pe.expedita.ui.LocalNavegar.current
+    val textos: @Composable () -> Unit = {
+        Column(
+            if (compacto) Modifier.fillMaxWidth() else Modifier.widthIn(min = 240.dp, max = 640.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (fecha != null) Text(fecha, style = MaterialTheme.typography.bodyMedium, color = ExpeditaTema.colores.grafito, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(titulo, style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (descripcion != null) {
+                Text(descripcion, style = MaterialTheme.typography.bodyLarge, color = ExpeditaTema.colores.grafito)
+            }
+        }
+    }
+    val botones: @Composable () -> Unit = {
+        acciones?.invoke()
+        if (!compacto) {
+            for (a in accionesSecundarias) {
+                if (a.destructiva) BotonDestructivo(a.texto, a.alPulsar, icono = a.icono) else BotonContorno(a.texto, a.alPulsar, icono = a.icono)
+            }
+            if (ayuda != null) pe.expedita.ui.ayuda.BotonAyuda(ayuda, navegar)
+        } else if (accionesSecundarias.isNotEmpty() || ayuda != null) {
+            // En compacto solo queda visible la acción principal; el resto va al menú «⋯».
+            Box {
+                IconButton({ menuAbierto = true }, Modifier.size(48.dp)) { Icon(Iconos.Mas, contentDescription = "Más acciones") }
+                DropdownMenu(menuAbierto, { menuAbierto = false }) {
+                    for (a in accionesSecundarias) {
+                        DropdownMenuItem(
+                            text = { Text(a.texto, color = if (a.destructiva) ExpeditaTema.colores.lacre else Color.Unspecified) },
+                            leadingIcon = a.icono?.let { ic -> { Icon(ic, contentDescription = null) } },
+                            onClick = { menuAbierto = false; a.alPulsar() },
+                        )
+                    }
+                    if (ayuda != null) DropdownMenuItem(text = { Text("¿Cómo funciona?") }, onClick = { menuAbierto = false; ayudaAbierta = true })
+                }
+            }
+        }
+    }
+    if (ayudaAbierta && ayuda != null) pe.expedita.ui.ayuda.DialogoAyuda(ayuda, navegar) { ayudaAbierta = false }
+    if (compacto) {
+        // En celular las acciones bajan debajo del título y se acomodan en líneas si son varias (la primaria va primero).
+        Column(modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            textos()
+            if (acciones != null || ayuda != null || accionesSecundarias.isNotEmpty()) {
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) { botones() }
+            }
+        }
+        return
+    }
     FlowRow(
         modifier.fillMaxWidth().padding(top = 20.dp, bottom = 20.dp),
         // Título a la izquierda y acciones a la derecha; si no caben, las acciones bajan.
@@ -127,22 +188,12 @@ fun EncabezadoPagina(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.widthIn(min = 240.dp, max = 640.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (fecha != null) Text(fecha, style = MaterialTheme.typography.bodyMedium, color = ExpeditaTema.colores.grafito)
-            Text(titulo, style = MaterialTheme.typography.headlineMedium)
-            if (descripcion != null) {
-                Text(descripcion, style = MaterialTheme.typography.bodyLarge, color = ExpeditaTema.colores.grafito)
-            }
-        }
-        if (acciones != null || ayuda != null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                acciones?.invoke()
-                if (ayuda != null) pe.expedita.ui.ayuda.BotonAyuda(ayuda, pe.expedita.ui.LocalNavegar.current)
-            }
+        textos()
+        if (acciones != null || ayuda != null || accionesSecundarias.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { botones() }
         }
     }
 }
-
 /** Sección con título, cantidad y una acción opcional (enlace a la derecha). */
 @Composable
 fun Seccion(
@@ -389,9 +440,9 @@ fun Cargando(modifier: Modifier = Modifier) {
 // Botones del design system: radio 8, alto 40 dp (escritorio) / 48 dp (celular). Uno solo principal por pantalla.
 // ---------------------------------------------------------------------------------------------
 
-/** Alto táctil: 40 dp en escritorio, 48 dp en celular. */
+/** Alto táctil: 48 dp en compacto, 40 dp en el resto. */
 @Composable
-fun altoControl() = if (LocalAnchoAmplio.current) 40.dp else 48.dp
+fun altoControl() = if (pe.expedita.ui.esCompacto()) 48.dp else 40.dp
 
 @Composable
 private fun ContenidoBoton(icono: ImageVector?, texto: String) {
@@ -509,7 +560,7 @@ fun FilaPlazo(
     modifier: Modifier = Modifier,
     expediente: String? = null,
     juzgado: String? = null,
-    compacta: Boolean = !LocalAnchoAmplio.current,
+    compacta: Boolean = pe.expedita.ui.esCompacto(),
     alPulsar: (() -> Unit)? = null,
     acciones: @Composable (() -> Unit)? = null,
 ) {
@@ -544,14 +595,29 @@ fun FilaPlazo(
             acciones?.invoke()
         }
     } else {
-        Row(
-            modifier.fillMaxWidth().then(clic).padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            EstadoPlazo(tipo, textoEstado, Modifier.width(140.dp))
-            Box(Modifier.weight(1f)) { tituloUi() }
-            acciones?.invoke()
+        // La fila decide según el ancho que realmente tiene (una columna angosta en escritorio
+        // no debe aplastar el título): con menos de 720 dp, las acciones bajan a su propia línea.
+        androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
+            if (maxWidth >= 720.dp) {
+                Row(
+                    Modifier.fillMaxWidth().then(clic).padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    EstadoPlazo(tipo, textoEstado, Modifier.width(140.dp))
+                    Box(Modifier.weight(1f)) { tituloUi() }
+                    acciones?.invoke()
+                }
+            } else {
+                Column(
+                    Modifier.fillMaxWidth().then(clic).padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    EstadoPlazo(tipo, textoEstado)
+                    tituloUi()
+                    if (acciones != null) Row(Modifier.align(Alignment.End)) { acciones() }
+                }
+            }
         }
         Separador()
     }

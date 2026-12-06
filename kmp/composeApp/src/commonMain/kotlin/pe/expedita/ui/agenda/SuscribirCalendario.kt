@@ -1,5 +1,6 @@
 package pe.expedita.ui.agenda
 
+import pe.expedita.ui.componentes.CampoSoloLectura
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import pe.expedita.ui.componentes.BotonDestructivo
 import pe.expedita.ui.componentes.BotonPrimario
@@ -102,19 +102,11 @@ fun SuscribirCalendario(alCerrar: () -> Unit) {
                 color = ExpeditaTema.colores.grafito,
             )
         } else {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    url, {}, Modifier.weight(1f),
-                    readOnly = true, singleLine = true,
-                    label = { Text("Dirección del calendario") },
-                    textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                )
-                BotonPrimario("Copiar", {
+            CampoSoloLectura(url, "Dirección del calendario") {
                     portapapeles.setText(AnnotatedString(url))
                     marcarPaso(miembro.orgId, miembro.userId, PasoId.CALENDARIO)
                     avisar("Dirección copiada. Ahora pégala en tu calendario; los pasos están aquí abajo.")
-                })
-            }
+                }
             Text(
                 "Es privada: quien la tenga verá los plazos y audiencias con los nombres de los clientes. No la publiques.",
                 style = MaterialTheme.typography.bodySmall,
@@ -143,6 +135,8 @@ fun SuscribirCalendario(alCerrar: () -> Unit) {
     }
     if (confirmando) {
         AlertDialog(
+            modifier = pe.expedita.ui.fase2b.modificadorConfirmacion(),
+            properties = pe.expedita.ui.fase2b.propiedadesConfirmacion(),
             onDismissRequest = { confirmando = false },
             title = { Text("Cambiar dirección") },
             text = { Text("La dirección actual dejará de funcionar en todos los calendarios donde se agregó. ¿Continuar?") },

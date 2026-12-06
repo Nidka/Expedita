@@ -1,6 +1,11 @@
 package pe.expedita.ui.buscador
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import pe.expedita.ui.esCompacto
+import pe.expedita.ui.componentes.BotonTexto
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -90,53 +95,73 @@ fun Buscador(alCerrar: () -> Unit, destinos: List<DestinoBusqueda>, alIr: (Any) 
         coincide.filter { it.grupo != "Expedientes" } + exps
     }
 
+    val compacto = esCompacto()
+    val teclaEsc = Modifier.onPreviewKeyEvent { ev ->
+        // Esc cierra la búsqueda aunque el foco esté en el campo de texto
+        if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) { alCerrar(); true } else false
+    }
+    val campo: @Composable (Modifier) -> Unit = { m ->
+        CampoTexto(q, { q = it }, "Buscar", m.focusRequester(foco), placeholder = "Código, número, cliente o sección…")
+    }
+    val vacio: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Michi(Pose.PENSANDO, Modifier.size(80.dp))
+            Text("No hay coincidencias.", color = ExpeditaTema.colores.grafito)
+        }
+    }
+    val lista: @Composable (Modifier) -> Unit = { m ->
+        LazyColumn(m) {
+            var ultimo = ""
+            for (r in resultado) {
+                val nuevoGrupo = r.grupo != ultimo
+                ultimo = r.grupo
+                item {
+                    Column {
+                        if (nuevoGrupo) {
+                            Text(
+                                r.grupo,
+                                Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp),
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = ExpeditaTema.colores.grafito,
+                            )
+                        }
+                        Column(
+                            Modifier.fillMaxWidth().then(if (compacto) Modifier.heightIn(min = 56.dp) else Modifier)
+                                .clickable { r.alElegir() }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text(r.texto, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (r.sub != null) Text(r.sub, style = MaterialTheme.typography.bodySmall, color = ExpeditaTema.colores.grafito, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     Dialog(onDismissRequest = alCerrar, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        if (compacto) {
+            // Celular: pantalla completa, campo + «Cerrar» arriba y resultados debajo.
+            Column(Modifier.fillMaxSize().background(ExpeditaTema.colores.papel).then(teclaEsc)) {
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    campo(Modifier.weight(1f))
+                    BotonTexto("Cerrar", alCerrar)
+                }
+                if (resultado.isEmpty()) vacio() else lista(Modifier.fillMaxWidth().weight(1f))
+            }
+            return@Dialog
+        }
         Surface(
-            Modifier.padding(12.dp).widthIn(max = 640.dp).fillMaxWidth().onPreviewKeyEvent { ev ->
-                // Esc cierra la búsqueda aunque el foco esté en el campo de texto
-                if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) { alCerrar(); true } else false
-            },
+            Modifier.padding(12.dp).widthIn(max = 640.dp).fillMaxWidth().then(teclaEsc),
             shape = MaterialTheme.shapes.large,
             color = ExpeditaTema.colores.hoja,
             tonalElevation = 0.dp,
             border = BorderStroke(1.dp, ExpeditaTema.colores.linea),
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                CampoTexto(
-                    q, { q = it }, "Buscar",
-                    Modifier.fillMaxWidth().focusRequester(foco),
-                    placeholder = "Código, número, cliente o sección…",
-                )
-                if (resultado.isEmpty()) {
-                    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Michi(Pose.PENSANDO, Modifier.size(80.dp))
-                        Text("No hay coincidencias.", color = ExpeditaTema.colores.grafito)
-                    }
-                } else {
-                    LazyColumn(Modifier.heightIn(max = 420.dp)) {
-                        var ultimo = ""
-                        for (r in resultado) {
-                            val nuevoGrupo = r.grupo != ultimo
-                            ultimo = r.grupo
-                            item {
-                                Column {
-                                    if (nuevoGrupo) {
-                                        Text(
-                                            r.grupo,
-                                            Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp),
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                            color = ExpeditaTema.colores.grafito,
-                                        )
-                                    }
-                                    Column(Modifier.fillMaxWidth().clickable { r.alElegir() }.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                                        Text(r.texto, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        if (r.sub != null) Text(r.sub, style = MaterialTheme.typography.bodySmall, color = ExpeditaTema.colores.grafito, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                campo(Modifier.fillMaxWidth())
+                if (resultado.isEmpty()) vacio() else lista(Modifier.heightIn(max = 420.dp))
                 HorizontalDivider(color = ExpeditaTema.colores.linea)
                 Text("Ctrl/⌘ + K para abrir o cerrar la búsqueda.", style = MaterialTheme.typography.labelSmall, color = ExpeditaTema.colores.grafito)
             }

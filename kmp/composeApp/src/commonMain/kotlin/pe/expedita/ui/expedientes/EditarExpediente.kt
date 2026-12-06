@@ -1,7 +1,7 @@
 package pe.expedita.ui.expedientes
 
+import pe.expedita.ui.componentes.CampoTextoLargo
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import pe.expedita.ui.tema.ExpeditaTema
 import pe.expedita.ui.componentes.BotonContorno
@@ -115,6 +115,6 @@ fun EditarExpediente(exp: Expediente, alCerrar: () -> Unit) {
         texto(distrito, { distrito = it }, "Distrito judicial")
         texto(actuacion, { actuacion = it }, "Actuación pendiente")
         texto(estadoProceso, { estadoProceso = it }, "Estado del proceso (cuadro)")
-        OutlinedTextField(notas, { notas = it }, Modifier.fillMaxWidth(), label = { Text("Notas") }, minLines = 3)
+        CampoTextoLargo(notas, { notas = it }, "Notas", minLineas = 3)
     }
 }

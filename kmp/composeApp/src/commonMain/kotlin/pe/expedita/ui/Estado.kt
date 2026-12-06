@@ -2,6 +2,7 @@ package pe.expedita.ui
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -188,5 +189,57 @@ val LocalSesionApp = staticCompositionLocalOf<SesionApp> { error("Falta SesionAp
 val LocalAvisar = staticCompositionLocalOf<(String) -> Unit> { {} }
 val LocalSnackbar = staticCompositionLocalOf<SnackbarHostState> { error("Falta SnackbarHostState") }
 
-/** True cuando hay ancho de sobra (navegador de escritorio, tableta): rail lateral y dos columnas. */
+/** Clases de ancho de ventana (design-system.md, «Responsivo»). */
+enum class ClaseAncho {
+    /** Menos de 600 dp: celular. */
+    COMPACTO,
+
+    /** 600 a 839 dp: tableta vertical o ventana angosta. */
+    MEDIO,
+
+    /** 840 a 1279 dp: laptop. */
+    AMPLIO,
+
+    /** 1280 dp o más. */
+    MUY_AMPLIO,
+    ;
+
+    companion object {
+        fun de(anchoDp: Float): ClaseAncho = when {
+            anchoDp < 600f -> COMPACTO
+            anchoDp < 840f -> MEDIO
+            anchoDp < 1280f -> AMPLIO
+            else -> MUY_AMPLIO
+        }
+    }
+}
+
+val LocalClaseAncho = compositionLocalOf { ClaseAncho.COMPACTO }
+
+/** True desde la clase AMPLIO (barra lateral, dos columnas). Equivale a `LocalClaseAncho >= AMPLIO`. */
 val LocalAnchoAmplio = compositionLocalOf { false }
+
+/** Margen lateral del contenido: 16 / 24 / 40 / 56 dp según la clase. */
+@androidx.compose.runtime.Composable
+fun margenLateral(): androidx.compose.ui.unit.Dp = when (LocalClaseAncho.current) {
+    ClaseAncho.COMPACTO -> 16.dp
+    ClaseAncho.MEDIO -> 24.dp
+    ClaseAncho.AMPLIO -> 40.dp
+    ClaseAncho.MUY_AMPLIO -> 56.dp
+}
+
+/** Ancho máximo del contenido: 1080 dp, o 1200 dp en muy amplio. */
+@androidx.compose.runtime.Composable
+fun anchoMaximo(): androidx.compose.ui.unit.Dp = if (LocalClaseAncho.current == ClaseAncho.MUY_AMPLIO) 1200.dp else 1080.dp
+
+/** Columnas para grillas de tarjetas: 1 compacto, 2 medio, 3 desde amplio. */
+@androidx.compose.runtime.Composable
+fun columnasGrilla(): Int = when (LocalClaseAncho.current) {
+    ClaseAncho.COMPACTO -> 1
+    ClaseAncho.MEDIO -> 2
+    else -> 3
+}
+
+/** True en celular (menos de 600 dp). */
+@androidx.compose.runtime.Composable
+fun esCompacto(): Boolean = LocalClaseAncho.current == ClaseAncho.COMPACTO

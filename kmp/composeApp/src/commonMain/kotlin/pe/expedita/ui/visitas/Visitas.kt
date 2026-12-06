@@ -1,5 +1,6 @@
 package pe.expedita.ui.visitas
 
+import pe.expedita.ui.componentes.ChipFiltro
 import pe.expedita.ui.componentes.BotonContorno
 import pe.expedita.ui.componentes.BotonPrimario
 import pe.expedita.ui.componentes.BotonTexto
@@ -24,11 +25,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab

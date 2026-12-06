@@ -62,6 +62,26 @@ Nada de degradados, sombras grandes ni píldoras de colores. Elevación 0 en tar
 4. **Esta semana**: franja de 7 días (fin de semana y feriados atenuados) + filas de próximos con "Abrir".
 5. Columna derecha (escritorio) / debajo (celular): **Nuevo en el SINOE** con "Definir plazo", y **Audiencias**.
 
+## Responsivo
+
+Cuatro clases de ancho (medidas sobre el ancho de la ventana), expuestas como `LocalClaseAncho` (`ClaseAncho.COMPACTO/MEDIO/AMPLIO/MUY_AMPLIO`). `LocalAnchoAmplio` se mantiene y equivale a `>= AMPLIO`.
+
+| Clase | Ancho | Navegación | Margen lateral | Contenido |
+|---|---|---|---|---|
+| Compacto | < 600 dp (celular) | barra inferior (4 destinos + «Más») y barra superior con logo + buscar | 16 dp | una columna; filas como tarjetas; acciones a lo ancho (48 dp); diálogos a pantalla completa |
+| Medio | 600–839 dp (tablet vertical, ventana angosta) | riel lateral de 80 dp en tinta: ícono + etiqueta corta, contador en insignia | 24 dp | una columna; filas en formato de lista; grillas de 2 columnas; diálogos centrados de 560 dp máx. |
+| Amplio | 840–1279 dp (laptop) | barra lateral de 248 dp | 40 dp | Hoy y Ficha en 2 columnas (principal + 300 dp); ancho máx. 1080 dp |
+| Muy amplio | ≥ 1280 dp | barra lateral | 56 dp | igual que amplio; Expedientes puede mostrar lista + detalle; ancho máx. 1200 dp |
+
+Reglas:
+- Ningún texto ni botón se corta: títulos hasta 2 líneas con «…», líneas secundarias 1 línea con «…».
+- Tablas → tarjetas apiladas en compacto (cada celda como «Etiqueta: valor»).
+- Encabezado de página: título a la izquierda y acciones a la derecha; en compacto las acciones bajan debajo del título, y solo queda una acción principal visible (las demás en un menú «⋯»).
+- Una sola acción «Registrar acción» por pantalla: en compacto es el botón flotante/encabezado, no se repite en la barra superior.
+- Objetivos táctiles: 48 dp en compacto, 40 dp en el resto.
+- Formularios: campos a lo ancho en compacto; en medio y amplio, 2 columnas cuando son campos cortos (fecha + hora, número + juzgado).
+- Diálogos: en compacto, pantalla completa con barra superior «Cerrar / Guardar».
+
 ## Voz
 
 Frases cortas, segunda persona, sin alarmas. Decir qué pasó y qué hacer.

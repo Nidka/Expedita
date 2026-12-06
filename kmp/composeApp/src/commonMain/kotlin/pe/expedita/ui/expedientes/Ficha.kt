@@ -1,5 +1,7 @@
 package pe.expedita.ui.expedientes
 
+import pe.expedita.ui.esCompacto
+import pe.expedita.ui.componentes.ChipFiltro
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,11 +16,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -279,7 +279,7 @@ fun PantallaFicha(id: String, alVolver: () -> Unit, alRegistrar: (String) -> Uni
                     if (amplio) {
                         Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(24.dp)) { principal(); cej() }
-                            Box(Modifier.width(320.dp)) { datos() }
+                            Box(Modifier.width(300.dp)) { datos() }
                         }
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(24.dp)) { datos(); principal(); cej() }
@@ -296,6 +296,8 @@ fun PantallaFicha(id: String, alVolver: () -> Unit, alRegistrar: (String) -> Uni
     val aBorrar = borrando
     if (aBorrar != null) {
         AlertDialog(
+            modifier = pe.expedita.ui.fase2b.modificadorConfirmacion(),
+            properties = pe.expedita.ui.fase2b.propiedadesConfirmacion(),
             onDismissRequest = { borrando = null },
             title = { Text("Eliminar acción") },
             text = { Text("Se eliminará «${aBorrar.tipo.texto}» del ${fecha(aBorrar.fecha)}. Esta acción no se puede deshacer.") },
@@ -322,7 +324,7 @@ fun PantallaFicha(id: String, alVolver: () -> Unit, alRegistrar: (String) -> Uni
 @Composable
 private fun RutaEtapas(etapas: List<String>, actual: String?) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        for (e in etapas) FilterChip(selected = e == actual, onClick = {}, enabled = true, label = { Text(e, maxLines = 1) })
+        for (e in etapas) ChipFiltro(e, e == actual, {})
     }
 }
 
@@ -380,7 +382,7 @@ private fun textoPlazo(f: LocalDate?, habiles: Int?, hoy: LocalDate, sinPlazo: S
 /** En escritorio las filas van en una lista con borde; en celular, cada una como tarjeta. */
 @Composable
 private fun ListaPlazos(contenido: @Composable () -> Unit) {
-    if (LocalAnchoAmplio.current) Lista { contenido() } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { contenido() }
+    if (!esCompacto()) Lista { contenido() } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { contenido() }
 }
 
 @Composable

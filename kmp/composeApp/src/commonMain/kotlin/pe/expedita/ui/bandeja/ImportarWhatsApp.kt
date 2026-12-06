@@ -1,5 +1,6 @@
 package pe.expedita.ui.bandeja
 
+import pe.expedita.ui.componentes.CampoTextoLargo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -18,7 +19,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import pe.expedita.ui.plataforma.seleccionarArchivo
 import pe.expedita.ui.plataforma.seleccionarArchivoDisponible
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -210,15 +210,7 @@ fun ImportarWhatsApp(alCerrar: () -> Unit) {
         },
     ) {
         if (ps == null) {
-            OutlinedTextField(
-                texto,
-                { texto = it; autores = null },
-                Modifier.fillMaxWidth(),
-                label = { Text("Chat exportado") },
-                placeholder = { Text("05/11/2026, 14:33 - María: Exp LA-04 presenté pedido de sentencia, cargo 4521-2026") },
-                minLines = 5,
-                maxLines = 10,
-            )
+            CampoTextoLargo(texto, { texto = it; autores = null }, "Chat exportado", placeholder = "05/11/2026, 14:33 - María: Exp LA-04 presenté pedido de sentencia, cargo 4521-2026", minLineas = 5, maxLineas = 10)
             BotonContorno(
                 if (seleccionarArchivoDisponible) "Subir el chat exportado (.txt)" else "Subir archivos aún no está disponible en esta plataforma.",
                 {

@@ -79,20 +79,25 @@ fun ContenidoTema(tema: Tema, alNavegar: (String) -> Unit) {
  */
 @Composable
 fun BotonAyuda(tema: TemaId, alNavegar: (String) -> Unit, etiqueta: Boolean = true, modifier: Modifier = Modifier) {
-    val t = TEMA_POR_ID[tema] ?: return
+    if (TEMA_POR_ID[tema] == null) return
     var abierto by remember { mutableStateOf(false) }
     BotonTexto(if (etiqueta) "? ¿Cómo funciona?" else "?", { abierto = true }, modifier = modifier)
-    if (abierto) {
-        Dialogo(
-            titulo = t.titulo,
-            descripcion = "Ayuda · ${t.grupo}. ${t.resumen}",
-            alCerrar = { abierto = false },
-            botones = {
-                BotonTexto("Ver toda la ayuda", { abierto = false; alNavegar("/ayuda") })
-                BotonTexto("Cerrar", { abierto = false })
-            },
-        ) {
-            ContenidoTema(t) { abierto = false; alNavegar(it) }
-        }
+    if (abierto) DialogoAyuda(tema, alNavegar) { abierto = false }
+}
+
+/** Diálogo con el tema de ayuda [tema] (lo usan el botón y el menú «⋯» del encabezado). */
+@Composable
+fun DialogoAyuda(tema: TemaId, alNavegar: (String) -> Unit, alCerrar: () -> Unit) {
+    val t = TEMA_POR_ID[tema] ?: return
+    Dialogo(
+        titulo = t.titulo,
+        descripcion = "Ayuda · ${t.grupo}. ${t.resumen}",
+        alCerrar = alCerrar,
+        botones = {
+            BotonTexto("Ver toda la ayuda", { alCerrar(); alNavegar("/ayuda") })
+            BotonTexto("Cerrar", alCerrar)
+        },
+    ) {
+        ContenidoTema(t) { alCerrar(); alNavegar(it) }
     }
 }

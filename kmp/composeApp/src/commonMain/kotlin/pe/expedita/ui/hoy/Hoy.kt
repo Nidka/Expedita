@@ -1,5 +1,6 @@
 package pe.expedita.ui.hoy
 
+import pe.expedita.ui.esCompacto
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -214,7 +215,7 @@ fun PantallaHoy(alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (Ru
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(32.dp)) {
                                 ColumnaPrincipal(d, ahora, proximos, seguimiento, vacio, alAbrir, alIr, alRegistrar)
                             }
-                            Column(Modifier.width(340.dp), verticalArrangement = Arrangement.spacedBy(32.dp)) {
+                            Column(Modifier.width(300.dp), verticalArrangement = Arrangement.spacedBy(32.dp)) {
                                 ColumnaLateral(d, nuevas, audiencias, ultimas, alAbrir, alIr, alRegistrar) { definiendo = it }
                             }
                         }
@@ -321,7 +322,7 @@ private fun ColumnaPrincipal(
 /** En escritorio, las filas de plazo se agrupan en una lista con borde; en celular cada una es su tarjeta. */
 @Composable
 private fun ListaPlazos(contenido: @Composable () -> Unit) {
-    if (LocalAnchoAmplio.current) Lista { contenido() }
+    if (!esCompacto()) Lista { contenido() }
     else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { contenido() }
 }
 
@@ -350,7 +351,7 @@ private fun FilaPendiente(p: Pendiente, d: Datos, alAbrir: (String) -> Unit, alI
         juzgado = if (exp != null || !conPlazo) (if (exp != null) tipoTexto(p.tipo) else "${tipoTexto(p.tipo)} · ${p.detalle}") else p.detalle,
         alPulsar = abrir,
         acciones = {
-            val anchas = !LocalAnchoAmplio.current
+            val anchas = esCompacto()
             when {
                 p.tipo == TipoPendiente.PROXIMA && p.fecha != null -> AccionesProxima(p.clave.drop(2), p.fecha!!, d, anchas)
                 p.tipo == TipoPendiente.NOTIFICACION -> AccionesNotificacion(p.clave.drop(2), d, anchas) { alRegistrar(RutaRegistrar(notificacionId = p.clave.drop(2))) }

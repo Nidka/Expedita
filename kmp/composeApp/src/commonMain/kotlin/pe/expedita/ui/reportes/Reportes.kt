@@ -1,5 +1,6 @@
 package pe.expedita.ui.reportes
 
+import pe.expedita.ui.esCompacto
 import pe.expedita.ui.componentes.BotonContorno
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -120,7 +121,7 @@ fun PantallaReportes() {
                     Selector("Abogado", responsable, listOf(TODOS) + responsables, { it.ifEmpty { "Todo el equipo" } }, m) { responsable = it }
                     Selector("Cliente", cliente, listOf(TODOS) + clientes, { it.ifEmpty { "Todos los clientes" } }, m) { cliente = it }
                 }
-                if (LocalAnchoAmplio.current) {
+                if (!esCompacto()) {
                     Row(Modifier.padding(bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { filtros(Modifier.weight(1f)) }
                 } else {
                     Column(Modifier.padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { filtros(Modifier.fillMaxWidth()) }

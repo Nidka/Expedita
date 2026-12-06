@@ -7,6 +7,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.height
@@ -35,7 +38,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -233,7 +235,7 @@ fun CasillaTexto(marcada: Boolean, alCambiar: (Boolean) -> Unit, texto: String, 
     }
 }
 
-/** Diálogo de formulario: título, descripción, contenido con desplazamiento y pie de botones. */
+/** Diálogo de formulario: título, descripción, contenido con desplazamiento y pie de botones. En compacto va a pantalla completa. */
 @Composable
 fun DialogoForm(
     titulo: String,
@@ -242,9 +244,39 @@ fun DialogoForm(
     pie: @Composable RowScope.() -> Unit,
     contenido: @Composable ColumnScope.() -> Unit,
 ) {
+    if (pe.expedita.ui.esCompacto()) {
+        Dialog(onDismissRequest = alCerrar, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Surface(Modifier.fillMaxSize(), color = ExpeditaTema.colores.hoja) {
+                Column(Modifier.fillMaxSize().systemBarsPadding()) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(alCerrar, Modifier.heightIn(min = 48.dp)) { Text("Cerrar") }
+                        Text(titulo, Modifier.weight(1f).padding(horizontal = 8.dp), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    }
+                    HorizontalDivider(color = ExpeditaTema.colores.linea)
+                    Column(
+                        Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        if (descripcion != null) {
+                            Text(descripcion, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        contenido()
+                    }
+                    HorizontalDivider(color = ExpeditaTema.colores.linea)
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically,
+                        content = pie,
+                    )
+                }
+            }
+        }
+        return
+    }
     Dialog(onDismissRequest = alCerrar, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
-            Modifier.padding(12.dp).widthIn(max = 680.dp).fillMaxWidth(),
+            Modifier.padding(12.dp).widthIn(max = 560.dp).fillMaxWidth(),
             shape = MaterialTheme.shapes.large,
             color = ExpeditaTema.colores.hoja,
             tonalElevation = 0.dp,
@@ -385,6 +417,87 @@ fun CampoTexto(
                 },
             )
             final?.invoke()
+        }
+    }
+}
+
+/** Campo de texto de varias líneas con el estilo del design system (1 dp Borde de control, foco Sello, radio 8, fondo Hoja). */
+@Composable
+fun CampoTextoLargo(
+    valor: String,
+    alCambiar: (String) -> Unit,
+    etiqueta: String,
+    modifier: Modifier = Modifier,
+    minLineas: Int = 3,
+    maxLineas: Int = 8,
+    placeholder: String? = null,
+    error: String? = null,
+    ayuda: String? = null,
+    mono: Boolean = false,
+    habilitado: Boolean = true,
+) {
+    val interaccion = remember { MutableInteractionSource() }
+    val enfocado by interaccion.collectIsFocusedAsState()
+    val estilo = (if (mono) ExpeditaTema.mono else MaterialTheme.typography.bodyMedium).copy(color = MaterialTheme.colorScheme.onSurface)
+    EtiquetaCampo(etiqueta, modifier.fillMaxWidth(), error, ayuda) {
+        CajaCampo(error = error != null, enfocado = enfocado) {
+            BasicTextField(
+                valor,
+                alCambiar,
+                Modifier.weight(1f),
+                enabled = habilitado,
+                minLines = minLineas,
+                maxLines = maxOf(maxLineas, minLineas),
+                textStyle = estilo,
+                cursorBrush = SolidColor(ExpeditaTema.colores.sello),
+                interactionSource = interaccion,
+                decorationBox = { interno ->
+                    Box(Modifier.heightIn(min = 44.dp).padding(vertical = 10.dp), contentAlignment = Alignment.TopStart) {
+                        if (valor.isEmpty() && placeholder != null) Text(placeholder, style = estilo, color = ExpeditaTema.colores.grafito)
+                        interno()
+                    }
+                },
+            )
+        }
+    }
+}
+
+/** Chip de filtro: seleccionado = fondo Tinta y texto Papel; sin seleccionar = Hoja con Borde de control. 36 dp visibles, 40 dp táctiles. */
+@Composable
+fun ChipFiltro(texto: String, seleccionado: Boolean, alPulsar: () -> Unit, modifier: Modifier = Modifier, habilitado: Boolean = true) {
+    val x = ExpeditaTema.colores
+    Box(
+        modifier.heightIn(min = 40.dp).clip(MaterialTheme.shapes.small)
+            .selectable(seleccionado, enabled = habilitado, role = Role.Tab, onClick = alPulsar),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.height(36.dp).clip(MaterialTheme.shapes.small)
+                .background(if (seleccionado) x.tinta else x.hoja)
+                .border(if (seleccionado) BorderStroke(1.dp, x.tinta) else BorderStroke(1.dp, x.bordeControl), MaterialTheme.shapes.small)
+                .padding(horizontal = 14.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                texto,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (seleccionado) x.papel else x.tinta,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** Campo de solo lectura con texto seleccionable en mono y un botón «Copiar» (p. ej. una URL de calendario). */
+@Composable
+fun CampoSoloLectura(valor: String, etiqueta: String, modifier: Modifier = Modifier, ayuda: String? = null, alCopiar: () -> Unit) {
+    EtiquetaCampo(etiqueta, modifier.fillMaxWidth(), ayuda = ayuda) {
+        CajaCampo {
+            androidx.compose.foundation.text.selection.SelectionContainer(Modifier.weight(1f).padding(vertical = 10.dp)) {
+                Text(valor, style = ExpeditaTema.mono.copy(color = MaterialTheme.colorScheme.onSurface), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+            TextButton(alCopiar) { Text("Copiar") }
         }
     }
 }

@@ -1,5 +1,6 @@
 package pe.expedita.ui.ajustes
 
+import pe.expedita.ui.esCompacto
 import pe.expedita.ui.componentes.BotonContorno
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -145,7 +146,7 @@ internal fun PestanaActividad() {
         r.isEmpty() -> EstadoVacio("Aún no hay actividad registrada", Pose.LIBROS)
         else -> Tarjeta {
             TituloTarjeta("Actividad reciente", "Los últimos 150 cambios: quién hizo qué y cuándo. Solo lo ven los administradores.")
-            val amplio = LocalAnchoAmplio.current
+            val amplio = !esCompacto()
             for (x in r) {
                 val frase = describirCambio(CambioAuditado(x.tabla, x.operacion, x.antes, x.despues))
                 if (amplio) {
