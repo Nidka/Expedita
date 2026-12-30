@@ -40,11 +40,15 @@ internal suspend fun <T> consulta(bloque: suspend () -> T): T =
         throw e
     } catch (e: ErrorDeNegocio) {
         throw e
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
+        // En la web un corte de red llega como `Error`, no como `Exception`: sin atraparlo, la pantalla se congela
         throw ErrorDeNegocio(traducirError(e.message ?: "Error desconocido."))
     }
 
+private val RE_SIN_CONEXION = Regex("fail(ed)? to (fetch|connect)|HTTP request to .+ failed|unable to resolve host|timeout|timed out", RegexOption.IGNORE_CASE)
+
 internal fun traducirError(msg: String): String = when {
+    RE_SIN_CONEXION.containsMatchIn(msg) -> "No hay conexión con el servidor. Revisa tu internet y vuelve a intentarlo."
     Regex("duplicate key.*numero", RegexOption.IGNORE_CASE).containsMatchIn(msg) -> "Ya existe un expediente con ese número."
     Regex("Invalid login credentials", RegexOption.IGNORE_CASE).containsMatchIn(msg) -> "Correo o contraseña incorrectos."
     Regex("row-level security", RegexOption.IGNORE_CASE).containsMatchIn(msg) -> "No tienes permiso para esta operación."

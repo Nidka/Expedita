@@ -4,6 +4,7 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.providers.builtin.OTP
 import io.github.jan.supabase.auth.status.SessionStatus
+import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
@@ -38,10 +39,9 @@ internal class AuthSupabase(private val sb: ClienteSupabase) : AuthPort {
     private suspend fun usuarioActual() = try {
         auth.awaitInitialization()
         if (auth.currentSessionOrNull() == null) null else auth.retrieveUserForCurrentSession(updateSession = false)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        null
+    } catch (e: RestException) {
+        // Solo el rechazo del servidor cierra la sesión; sin conexión no se sabe si sigue siendo válida
+        if (e.statusCode in 400..499) null else throw e
     }
 
     override suspend fun sesionActual(): Sesion? = consulta {
@@ -68,9 +68,9 @@ internal class AuthSupabase(private val sb: ClienteSupabase) : AuthPort {
     }
 
     /** Usuario autenticado que aún no pertenece a ningún estudio. */
-    override suspend fun usuarioSinEstudio(): UsuarioSinEstudio? {
+    override suspend fun usuarioSinEstudio(): UsuarioSinEstudio? = consulta {
         val user = usuarioActual()
-        return if (user != null && sesion == null) UsuarioSinEstudio(user.email ?: "") else null
+        if (user != null && sesion == null) UsuarioSinEstudio(user.email ?: "") else null
     }
 
     override suspend fun crearEstudio(nombreEstudio: String, nombreUsuario: String) = consulta {
@@ -111,7 +111,7 @@ internal class AuthSupabase(private val sb: ClienteSupabase) : AuthPort {
             throw e
         } catch (e: ErrorDeNegocio) {
             throw e
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             val m = e.message ?: ""
             throw ErrorDeNegocio(
                 when {
@@ -133,7 +133,7 @@ internal class AuthSupabase(private val sb: ClienteSupabase) : AuthPort {
             auth.updateUser { password = nueva }
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             val m = e.message ?: ""
             throw ErrorDeNegocio(
                 when {

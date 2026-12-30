@@ -13,6 +13,13 @@ export interface ResultadoCej {
   avisos: number
   /** El expediente tiene más páginas de seguimiento que la copiada */
   masPaginas: boolean
+  /** Todo lo copiado era nuevo y hay más páginas: en la siguiente puede haber más actuaciones sin leer */
+  puedeFaltar: boolean
+}
+
+/** Suma la página siguiente del seguimiento a lo ya leído en esta revisión. */
+export function sumarPagina(antes: ResultadoCej, pagina: ResultadoCej): ResultadoCej {
+  return { ...pagina, nuevos: [...antes.nuevos, ...pagina.nuevos], avisos: antes.avisos + pagina.avisos }
 }
 
 /**
@@ -91,5 +98,5 @@ export async function importarFichaCej(c: Contenedor, cmd: { expediente: Expedie
   })
 
   const nuevos = n ? await c.movimientosCej.guardar(exp.id, porGuardar) : []
-  return { primeraLectura, total: ficha.movimientos.length, nuevos, avisos, masPaginas: ficha.masPaginas }
+  return { primeraLectura, total: ficha.movimientos.length, nuevos, avisos, masPaginas: ficha.masPaginas, puedeFaltar: !primeraLectura && ficha.masPaginas && n === ficha.movimientos.length }
 }

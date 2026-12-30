@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -126,6 +127,7 @@ fun PantallaRonda(alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (
     val foco = remember { FocusRequester() }
     val focoFicha = remember { FocusRequester() }
     var focoPorCtrl by remember { mutableStateOf(false) }
+    var lecturas by remember { mutableStateOf(0) }
 
     val carpetas = remember(d.expedientes) {
         d.expedientes.filter { it.estado == EstadoExpediente.ACTIVO && !it.materia.isNullOrEmpty() }.map { it.materia!! }.distinct().sortedWith { a, b -> compararEs(a, b) }
@@ -148,6 +150,7 @@ fun PantallaRonda(alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (
         novedad = null
         leido = null
         errorFicha = null
+        lecturas = 0
         indice += 1
     }
 
@@ -190,19 +193,23 @@ fun PantallaRonda(alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (
     fun leerFicha(texto: String) {
         val e = exp ?: return
         // Lo que se escribe a mano no es una ficha: solo interesa lo pegado
-        if (guardando || leido != null || texto.length < 40) return
+        val previo = leido
+        if (guardando || previo?.puedeFaltar == false || texto.length < 40) return
         guardando = true
         errorFicha = null
         scope.launch {
             try {
-                leido = importarFichaCej(c, e, texto, responsable())
-                runCatching { foco.requestFocus() }
+                val r = importarFichaCej(c, e, texto, responsable())
+                leido = previo?.sumarPagina(r) ?: r
+                if (!r.puedeFaltar) runCatching { foco.requestFocus() }
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
                 errorFicha = ex.message ?: "No se pudo leer la ficha."
             } finally {
                 guardando = false
+                focoPorCtrl = false
+                lecturas += 1
             }
         }
     }
@@ -273,7 +280,7 @@ fun PantallaRonda(alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (
                             .onKeyEvent { ev ->
                                 // Ctrl+V debe pegar la ficha aunque el cursor no esté en el campo: Ctrl lo lleva allí y, si no se pegó, lo devuelve
                                 if (ev.key == Key.CtrlLeft || ev.key == Key.CtrlRight || ev.key == Key.MetaLeft || ev.key == Key.MetaRight) {
-                                    if (ev.type == KeyEventType.KeyDown && !enCampoFicha && novedad == null && leido == null && !guardando) {
+                                    if (ev.type == KeyEventType.KeyDown && !enCampoFicha && novedad == null && leido?.puedeFaltar != false && !guardando) {
                                         focoPorCtrl = true
                                         runCatching { focoFicha.requestFocus() }
                                     } else if (ev.type == KeyEventType.KeyUp && focoPorCtrl) {
@@ -345,19 +352,24 @@ fun PantallaRonda(alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (
                                 val r = leido
                                 if (r != null) {
                                     ResultadoLectura(r)
-                                } else if (novedad == null) {
-                                    CampoTextoLargo(
-                                        // Nunca muestra la ficha: al pegarla se lee y el campo queda libre
-                                        "",
-                                        ::leerFicha,
-                                        "Ficha del CEJ",
-                                        Modifier.focusRequester(focoFicha).onFocusChanged { enCampoFicha = it.hasFocus },
-                                        minLineas = 1,
-                                        maxLineas = 1,
-                                        placeholder = if (guardando) "Leyendo…" else "Pega aquí la ficha copiada",
-                                        error = errorFicha,
-                                        ayuda = "En el detalle del expediente pulsa Ctrl+A y Ctrl+C; vuelve aquí y pulsa Ctrl+V.",
-                                    )
+                                }
+                                if (if (r == null) novedad == null else r.puedeFaltar) {
+                                    // Un campo nuevo tras cada lectura: conserva el cursor y admite pegar otra vez el mismo texto
+                                    key(lecturas) {
+                                        LaunchedEffect(Unit) { if (lecturas > 0) runCatching { focoFicha.requestFocus() } }
+                                        CampoTextoLargo(
+                                            // Nunca muestra la ficha: al pegarla se lee y el campo queda libre
+                                            "",
+                                            ::leerFicha,
+                                            if (r == null) "Ficha del CEJ" else "Página siguiente",
+                                            Modifier.focusRequester(focoFicha).onFocusChanged { enCampoFicha = it.hasFocus },
+                                            minLineas = 1,
+                                            maxLineas = 1,
+                                            placeholder = if (guardando) "Leyendo…" else "Pega aquí la ficha copiada",
+                                            error = errorFicha,
+                                            ayuda = "En el detalle del expediente pulsa Ctrl+A y Ctrl+C; vuelve aquí y pulsa Ctrl+V.",
+                                        )
+                                    }
                                 }
                                 val nov = novedad
                                 if (nov != null) {
@@ -380,7 +392,7 @@ fun PantallaRonda(alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (
                                 HorizontalDivider()
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     if (r != null) {
-                                        BotonPrimario("Siguiente expediente", { seguir(r) })
+                                        BotonPrimario("Siguiente expediente", { seguir(r) }, habilitado = !guardando)
                                     } else if (nov == null) {
                                         BotonContorno("Sin novedad", { registrar(false) }, habilitado = !guardando)
                                         BotonContorno("Hubo novedad", { novedad = "" }, habilitado = !guardando)
@@ -425,9 +437,13 @@ private fun ResultadoLectura(r: ResultadoCej) {
         )
         if (r.masPaginas) {
             Text(
-                "El CEJ reparte este expediente en varias páginas y se leyó solo la que copiaste. Comprueba que era la que tiene lo más reciente.",
+                if (r.puedeFaltar) {
+                    "Todo lo de esta página es nuevo y el CEJ tiene más: puede faltar algo. Allí pasa a la página siguiente, cópiala y pégala aquí."
+                } else {
+                    "Se leyó solo la página que copiaste. Lo más reciente está en la página 1 del CEJ."
+                },
                 style = MaterialTheme.typography.bodyMedium,
-                color = pe.expedita.ui.tema.ExpeditaTema.colores.advertenciaTexto,
+                color = if (r.puedeFaltar) pe.expedita.ui.tema.ExpeditaTema.colores.advertenciaTexto else apagado,
             )
         }
         if (!r.primeraLectura) {

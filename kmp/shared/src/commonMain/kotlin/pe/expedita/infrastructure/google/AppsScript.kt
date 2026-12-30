@@ -47,7 +47,7 @@ class ClienteAppsScript(private val http: HttpClient = HttpClient()) {
             http.get(direccion) { parametros.forEach { (k, v) -> parameter(k, v) } }
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             throw ErrorDeNegocio("No se pudo contactar al script de Google. Revisa que esté implementado como aplicación web con acceso para «Cualquier usuario».")
         }
         if (!respuesta.status.isSuccess()) throw ErrorDeNegocio("El script de Google respondió con error ${respuesta.status.value}.")

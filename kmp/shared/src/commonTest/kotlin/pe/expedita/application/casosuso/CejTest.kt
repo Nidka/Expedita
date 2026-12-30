@@ -66,6 +66,63 @@ class CejTest {
         assertEquals(2, leerFichaCej(ficha(UNO + UNO)).movimientos.map { it.huella }.toSet().size)
     }
 
+    /** Disposición tomada de reportes reales del CEJ, con datos inventados */
+    @Test
+    fun leeIgualElReporteImpresoConColumnasYEtiquetasPartidas() {
+        val impreso = listOf(
+            "REPORTE DE EXPEDIENTE",
+            "Expediente N°:        00456-2024-0-1801-JP-LA-02",
+            "Órgano",
+            "2° JUZGADO DE PAZ LETRADO                    Distrito Judicial:    LIMA",
+            "Jurisdiccional:",
+            "Juez:                 SOTO LUIS                    Especialista Legal: RUIZ ANA",
+            "Materia(s):           PAGO DE BENEFICIOS Estado:               EN TRAMITE",
+            "Sumilla:              DEMANDA",
+            "PARTES PROCESALES",
+            "SEGUIMIENTO DEL EXPEDIENTE",
+            "                    Principal     1    2    3      4     >      >>",
+            "Fecha de Resolución:      01/12/2026                                        1",
+            "                    Acto:         DECRETO",
+            "Resolución:               DOS",
+            "                    Fojas:        1",
+            "Tipo de Notificación:                    Proveido:     01/12/2026",
+            "Sumilla:                  TRASLADO POR 5 DIAS",
+            "Descripción de Usuario: DESCARGADO POR: RUIZ ANA",
+            "                    DESCARGAR",
+            "NOTIFICACIÓN 2026-0446650-JP-LA",
+            "Destinatario:             Anexo(s):          MÁS DETALLES",
+            "PEREZ                     RESOLUCION DOS",
+            "Fecha de envio:           Forma de entrega:",
+            "02/12/2026 08:08",
+            "Fecha de Ingreso:         22/11/2026 19:40                                        2",
+            "                    Acto:         ESCRITO",
+            "Resolución: Folios:       26",
+            "Tipo de Notificación: Proveido:     No Proveido",
+            "Sumilla:                  ADJUNTA ANEXOS FOLIOS: 20",
+            "Descripción de Usuario: INGRESADO POR:USUARIO DE MESA DE PARTES WEB",
+            "                    Los escritos no se pueden visualizar por este medio.",
+            "Fecha de Resolución:      10/11/2026                                        3",
+            "                    Acto:",
+            "Resolución:               UNO",
+            "Sumilla:",
+            "                    Principal     1    2    3      4     >      >>",
+        ).joinToString("\n")
+        val f = leerFichaCej(impreso)
+        assertEquals(listOf<String?>(NUMERO, "2° JUZGADO DE PAZ LETRADO", "RUIZ ANA", "EN TRAMITE"), listOf(f.numero, f.organo, f.especialista, f.estadoProceso))
+        assertTrue(f.masPaginas)
+        assertEquals(
+            listOf<List<String?>>(
+                listOf("2026-12-01", "DECRETO", "DOS", "TRASLADO POR 5 DIAS"),
+                listOf("2026-11-22", "ESCRITO", null, "ADJUNTA ANEXOS FOLIOS: 20"),
+                listOf("2026-11-10", null, "UNO", null),
+            ),
+            f.movimientos.map { listOf(it.fecha.toString(), it.acto, it.resolucion, it.sumilla) },
+        )
+        assertEquals(leerFichaCej(ficha(DOS)).movimientos[0].huella, f.movimientos[0].huella)
+        // Según el visor de PDF, las columnas quedan a un espacio y las páginas se separan con \f
+        assertEquals(f, leerFichaCej(impreso.replace(Regex(" +"), " ").replace("\nSumilla: TRASLADO", "\u000cSumilla: TRASLADO")))
+    }
+
     @Test
     fun conservaSumillasQueParecenEtiquetasCedulasONumeros() {
         fun s(x: String) = leerFichaCej(ficha(mov(1, "10/11/2026", "AUTO", "UNO", x) + ESCRITO)).movimientos[0].sumilla
@@ -139,6 +196,21 @@ class CejTest {
         val r = leer(ficha(UNO + ESCRITO))
         assertEquals(1, r.nuevos.size)
         assertEquals(0, r.avisos)
+    }
+
+    @Test
+    fun siTodoLoCopiadoEsNuevoPideLaPaginaSiguienteYAvisaTambienDeLoQueTrae() = prueba {
+        val (c, leer) = preparar()
+        val tres = mov(4, "15/12/2026", "AUTO", "TRES", "CITA A AUDIENCIA")
+        val paginas = "Principal 1 2 > >>\n"
+        assertEquals(false, leer(ficha(UNO + paginas)).puedeFaltar)
+        val primera = leer(ficha(tres + paginas))
+        assertTrue(primera.puedeFaltar)
+        val total = primera.sumarPagina(leer(ficha(DOS + UNO + paginas)))
+        assertEquals(listOf<String?>("TRES", "DOS"), total.nuevos.map { it.resolucion })
+        assertEquals(2, total.avisos)
+        assertEquals(false, total.puedeFaltar)
+        assertEquals(2, c.notificaciones.listar().size)
     }
 
     @Test

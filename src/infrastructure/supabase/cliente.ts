@@ -21,6 +21,7 @@ export function lanzarSiError<T>(r: { data: T; error: { message: string } | null
 }
 
 function traducirError(msg: string): string {
+  if (/failed to fetch|networkerror|load failed|timed? ?out/i.test(msg)) return 'No hay conexión con el servidor. Revisa tu internet y vuelve a intentarlo.'
   if (/duplicate key.*numero/i.test(msg)) return 'Ya existe un expediente con ese número.'
   if (/Invalid login credentials/i.test(msg)) return 'Correo o contraseña incorrectos.'
   if (/row-level security/i.test(msg)) return 'No tienes permiso para esta operación.'

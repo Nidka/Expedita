@@ -112,6 +112,26 @@ try {
     await p.getByText('1 actuación nueva').waitFor()
     ok('CEJ: lo nuevo genera un aviso', (await contar('notificaciones', orgWeb)) === 1)
 
+    // El reporte impreso (PDF) y el seguimiento en varias páginas, con la disposición real del CEJ
+    const impreso = (n, dia, res) => `Fecha de Resolución:      ${dia}/12/2026                    ${n}\n                    Acto:         AUTO\nResolución:               ${res}\n                    Fojas:        1\nTipo de Notificación:                    Proveido:     ${dia}/12/2026\nSumilla:                  TENGASE PRESENTE\nDescripción de Usuario: DESCARGADO POR: X\n`
+    const paginas = '          Principal     1    2      >      >>\n'
+    await sql(`insert into expedientes (org_id, numero, via, estado) values ($1, '07891-2023-0-1601-JR-CI-03', 'civ-con', 'activo')`, [orgWeb])
+    const otra2 = (filas) => ficha('07891-2023-0-1601-JR-CI-03', filas + paginas)
+    const cej = async () => Number((await sql(`select count(*) n from notificaciones where org_id = $1 and numero = '07891-2023-0-1601-JR-CI-03'`, [orgWeb]))[0].n)
+    await ronda()
+    await pegar(otra2(impreso(1, '02', 'UNO')))
+    await p.getByText('Primera lectura').waitFor()
+    await sql(`update expedientes set ultima_revision_cej = null where org_id = $1 and numero = '07891-2023-0-1601-JR-CI-03'`, [orgWeb])
+    await ronda()
+    await pegar(otra2(impreso(1, '04', 'TRES')))
+    await p.getByText('puede faltar algo').waitFor()
+    await p.evaluate((t) => navigator.clipboard.writeText(t), otra2(impreso(2, '03', 'DOS') + impreso(3, '02', 'UNO')))
+    await boton('Pegar página siguiente').click()
+    await p.getByText('2 actuaciones nuevas').waitFor()
+    ok('CEJ: el reporte impreso y la página 2 también avisan', (await cej()) === 2)
+    await sql(`delete from expedientes where org_id = $1 and numero = '07891-2023-0-1601-JR-CI-03'`, [orgWeb])
+    await sql(`delete from notificaciones where org_id = $1 and numero = '07891-2023-0-1601-JR-CI-03'`, [orgWeb])
+
     await p.goto(`${web.url}/bandeja`)
     await boton(/Definir plazo/).click()
     await p.getByLabel('Acto a cumplir').selectOption('civ-con:contestar-la-demanda-reconvenir')

@@ -25,7 +25,12 @@ data class ResultadoCej(
     val avisos: Int,
     /** El expediente tiene más páginas de seguimiento que la copiada */
     val masPaginas: Boolean,
-)
+    /** Todo lo copiado era nuevo y hay más páginas: en la siguiente puede haber más actuaciones sin leer */
+    val puedeFaltar: Boolean = false,
+) {
+    /** Suma la página siguiente del seguimiento a lo ya leído en esta revisión. */
+    fun sumarPagina(pagina: ResultadoCej) = pagina.copy(nuevos = nuevos + pagina.nuevos, avisos = avisos + pagina.avisos)
+}
 
 /**
  * Compara la ficha copiada del CEJ con lo ya guardado y registra lo nuevo: aviso en la bandeja,
@@ -111,5 +116,5 @@ suspend fun importarFichaCej(c: Contenedor, exp: Expediente, texto: String, resp
     )
 
     val nuevos = if (n > 0) c.movimientosCej.guardar(exp.id, porGuardar) else emptyList()
-    return ResultadoCej(primeraLectura, ficha.movimientos.size, nuevos, avisos, ficha.masPaginas)
+    return ResultadoCej(primeraLectura, ficha.movimientos.size, nuevos, avisos, ficha.masPaginas, puedeFaltar = !primeraLectura && ficha.masPaginas && n == ficha.movimientos.size)
 }

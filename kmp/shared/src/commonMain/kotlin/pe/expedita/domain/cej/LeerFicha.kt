@@ -52,18 +52,22 @@ private enum class Etiqueta(val patron: String, val soloCabecera: Boolean = fals
     val esFecha get() = this == FECHA_RESOLUCION || this == FECHA_INGRESO
 }
 
-// Solo al inicio de línea o de celda: «Acto:» en medio de una sumilla no es una etiqueta.
-private val RE_ETIQUETA = Regex("(?:^|[\\n\\t]) *(?:${Etiqueta.entries.joinToString("|") { "(${it.patron})" }}) *:", RegexOption.IGNORE_CASE)
+// El primer grupo es el espacio previo, que decide si es etiqueta: ver `esEtiqueta`
+private val RE_ETIQUETA = Regex("(^|[\\n\\t ]+)(?:${Etiqueta.entries.joinToString("|") { "(${it.patron})" }}) *:", RegexOption.IGNORE_CASE)
 
 // Tras el valor pueden venir las cédulas («NOTIFICACION 2026-0001-JP-LA») o los botones
 private val RE_FIN_VALOR = Regex(
-    "\\n[ \\t]*(?:NOTIFICACI[oóOÓ]N +[0-9]{4}-[0-9]+|NOTIFICACIONES[ \\t]*(?:\\n|$)|SEGUIMIENTO DEL EXPEDIENTE|PARTES PROCESALES|Descargar\\b|Ver m[aáAÁ]s\\b)",
+    "\\n[ \\t]*(?:NOTIFICACI[oóOÓ]N +[0-9]{4}-[0-9]+|NOTIFICACIONES[ \\t]*(?:\\n|$)|SEGUIMIENTO DEL EXPEDIENTE|PARTES PROCESALES|Descargar\\b|Principal[ \\t]+[0-9]|Ver m[aáAÁ]s\\b)",
     RegexOption.IGNORE_CASE,
 )
 private val RE_INDICE = Regex("[0-9]{1,4}")
 
-/** Cada actuación empieza con su número en una línea propia */
+/** Cada actuación empieza con su número en una línea propia; en el reporte impreso va tras la fecha */
 private val RE_NUMERO_ACTUACION = Regex("\\n[ \\t]*[0-9]{1,4}[ \\t\\n]*$")
+private val RE_NUMERO_TRAS_FECHA = Regex("^[ \\t]*[0-9/]+(?: [0-9]{1,2}:[0-9]{2})?[ \\t]+[0-9]{1,4}[ \\t]*(?:\\n|$)")
+private val RE_ICONOS = Regex("[\ue000-\uf8ff]")
+private val RE_COLUMNAS = Regex(" {3,}")
+private val RE_ORGANO_PARTIDO = Regex("(^|\\n) *([oóOÓ]rgano)\\s+(?!Jurisdiccional)([^\\n]+)\\n *Jurisdiccional *:", RegexOption.IGNORE_CASE)
 private val RE_MAS_PAGINAS = Regex("(?:^|\\s)(?:>>|»)(?:\\s|$)")
 private val RE_ESPACIOS = Regex("\\s+")
 private val RE_GUIONES = Regex("-+")
@@ -83,6 +87,21 @@ private fun fechaPeruana(v: String?): LocalDate? {
     val (dia, mes, anio) = RE_FECHA.find(v ?: return null)?.destructured ?: return null
     return parsearFechaISO("$anio-${mes.padStart(2, '0')}-${dia.padStart(2, '0')}")
 }
+
+/**
+ * Una etiqueta abre línea o celda. Al copiar un PDF las columnas quedan a un solo espacio: también vale,
+ * salvo dentro de una sumilla, donde «Acto:» o «Folios:» son parte del texto.
+ */
+private fun esEtiqueta(previo: String, etiqueta: Etiqueta, enSeguimiento: Boolean, anterior: Etiqueta?) =
+    previo != " " || if (enSeguimiento) anterior != Etiqueta.SUMILLA else etiqueta.soloCabecera
+
+/** Unifica la página web y el reporte impreso, que usa columnas separadas con espacios y parte «Órgano / Jurisdiccional:». */
+private fun unificar(texto: String): String =
+    texto.replace("\r\n", "\n").replace('\r', '\n').replace('\u000c', '\n').replace('\u00a0', ' ').replace(RE_ICONOS, "").replace(RE_COLUMNAS, "  ").let { t ->
+        val m = RE_ORGANO_PARTIDO.find(t) ?: return@let t
+        val (inicio, organo, valor) = m.destructured
+        t.replaceRange(m.range, "$inicio$organo Jurisdiccional: $valor\n")
+    }
 
 /**
  * Resumen corto y estable de un texto (cyrb53). No es criptográfico: solo distingue actuaciones de un expediente.
@@ -108,11 +127,12 @@ private fun normal(s: String?): String = quitarTildes(s.orEmpty()).lowercase().r
  * No consulta el CEJ: la persona hace la búsqueda, su validación y el captcha.
  */
 fun leerFichaCej(texto: String): FichaCej {
-    val t = texto.replace("\r\n", "\n").replace('\r', '\n').replace('\u00a0', ' ')
+    val t = unificar(texto)
     val marcas = ArrayList<Pair<Etiqueta, IntRange>>()
     var enSeguimiento = false
     for (m in RE_ETIQUETA.findAll(t)) {
-        val etiqueta = Etiqueta.entries.first { m.groups[it.ordinal + 1] != null }
+        val etiqueta = Etiqueta.entries.first { m.groups[it.ordinal + 2] != null }
+        if (!esEtiqueta(m.groupValues[1], etiqueta, enSeguimiento, marcas.lastOrNull()?.first)) continue
         enSeguimiento = enSeguimiento || etiqueta.esFecha
         // En el seguimiento, «PROCESO:» o «ESTADO:» al inicio de una línea son parte de la sumilla
         if (!enSeguimiento || !etiqueta.soloCabecera) marcas.add(etiqueta to m.range)
@@ -121,7 +141,12 @@ fun leerFichaCej(texto: String): FichaCej {
     val cabecera = HashMap<Etiqueta, String>()
     val bloques = ArrayList<Pair<HashMap<Etiqueta, String>, Boolean>>()
     marcas.forEachIndexed { i, (etiqueta, rango) ->
-        if (etiqueta.esFecha) bloques.add(HashMap<Etiqueta, String>() to RE_NUMERO_ACTUACION.containsMatchIn(t.substring(maxOf(0, rango.first - 40), rango.first)))
+        if (etiqueta.esFecha) {
+            val fin = rango.last + 1
+            val numerada = RE_NUMERO_ACTUACION.containsMatchIn(t.substring(maxOf(0, rango.first - 40), rango.first)) ||
+                RE_NUMERO_TRAS_FECHA.containsMatchIn(t.substring(fin, minOf(t.length, fin + 40)))
+            bloques.add(HashMap<Etiqueta, String>() to numerada)
+        }
         val siguiente = marcas.getOrNull(i + 1)
         val valor = limpiarValor(t.substring(rango.last + 1, siguiente?.second?.first ?: t.length), siguiente?.first?.esFecha == true) ?: return@forEachIndexed
         val destino = bloques.lastOrNull()?.first ?: cabecera

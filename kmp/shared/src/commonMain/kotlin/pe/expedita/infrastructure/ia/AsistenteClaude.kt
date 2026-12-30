@@ -61,7 +61,7 @@ internal class AsistenteClaude(private val sb: ClienteSupabase) : AsistenteIA {
                 /* sin detalle */
             }
             throw ErrorDeNegocio(mensaje)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             throw ErrorDeNegocio("No se pudo contactar al asistente.")
         }
         val datos = JSON_FILA.parseToJsonElement(respuesta.bodyAsText()) as? JsonObject

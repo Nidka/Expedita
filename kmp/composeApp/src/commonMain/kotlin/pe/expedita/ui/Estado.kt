@@ -190,7 +190,8 @@ class SesionApp(val c: Contenedor, private val scope: CoroutineScope, val demo: 
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                _estado.value = EstadoSesion.Anonimo
+                // Quien ya estaba dentro sigue dentro: un corte de internet no debe borrar lo que está escribiendo
+                if (_estado.value !is EstadoSesion.Dentro) _estado.value = EstadoSesion.Anonimo
             }
         }
     }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { leerFichaCej } from '@/domain/cej/leer-ficha'
 import { contenedorMemoria } from '@/infrastructure/memoria/repositorios'
-import { importarFichaCej } from './cej'
+import { importarFichaCej, sumarPagina } from './cej'
 
 const NUMERO = '00456-2024-0-1801-JP-LA-02'
 const mov = (n: number, fecha: string, acto: string, res: string, sumilla: string) =>
@@ -48,6 +48,59 @@ describe('lectura de la ficha del CEJ', () => {
     expect(leerFichaCej(ficha(UNO)).masPaginas).toBe(false)
   })
 
+  // Disposición tomada de reportes reales del CEJ, con datos inventados
+  it('lee igual el reporte impreso, con columnas y etiquetas partidas', () => {
+    const impreso = [
+      'REPORTE DE EXPEDIENTE',
+      'Expediente N°:        00456-2024-0-1801-JP-LA-02',
+      'Órgano',
+      '2° JUZGADO DE PAZ LETRADO                    Distrito Judicial:    LIMA',
+      'Jurisdiccional:',
+      'Juez:                 SOTO LUIS                    Especialista Legal: RUIZ ANA',
+      'Materia(s):           PAGO DE BENEFICIOS Estado:               EN TRAMITE',
+      'Sumilla:              DEMANDA',
+      'PARTES PROCESALES',
+      'SEGUIMIENTO DEL EXPEDIENTE',
+      '                    Principal     1    2    3      4     >      >>',
+      'Fecha de Resolución:      01/12/2026                                        1',
+      '                    Acto:         DECRETO',
+      'Resolución:               DOS',
+      '                    Fojas:        1',
+      'Tipo de Notificación:                    Proveido:     01/12/2026',
+      'Sumilla:                  TRASLADO POR 5 DIAS',
+      'Descripción de Usuario: DESCARGADO POR: RUIZ ANA',
+      '                    DESCARGAR',
+      'NOTIFICACIÓN 2026-0446650-JP-LA',
+      'Destinatario:             Anexo(s):          MÁS DETALLES',
+      'PEREZ                     RESOLUCION DOS',
+      'Fecha de envio:           Forma de entrega:',
+      '02/12/2026 08:08',
+      'Fecha de Ingreso:         22/11/2026 19:40                                        2',
+      '                    Acto:         ESCRITO',
+      'Resolución: Folios:       26',
+      'Tipo de Notificación: Proveido:     No Proveido',
+      'Sumilla:                  ADJUNTA ANEXOS FOLIOS: 20',
+      'Descripción de Usuario: INGRESADO POR:USUARIO DE MESA DE PARTES WEB',
+      '                    Los escritos no se pueden visualizar por este medio.',
+      'Fecha de Resolución:      10/11/2026                                        3',
+      '                    Acto:',
+      'Resolución:               UNO',
+      'Sumilla:',
+      '                    Principal     1    2    3      4     >      >>',
+    ].join('\n')
+    const f = leerFichaCej(impreso)
+    expect(f).toMatchObject({ numero: NUMERO, organo: '2° JUZGADO DE PAZ LETRADO', especialista: 'RUIZ ANA', estadoProceso: 'EN TRAMITE', masPaginas: true })
+    expect(f.movimientos.map(({ huella: _, ...m }) => m)).toEqual([
+      { tipo: 'resolucion', fecha: '2026-12-01', acto: 'DECRETO', resolucion: 'DOS', sumilla: 'TRASLADO POR 5 DIAS' },
+      { tipo: 'ingreso', fecha: '2026-11-22', acto: 'ESCRITO', resolucion: undefined, sumilla: 'ADJUNTA ANEXOS FOLIOS: 20' },
+      { tipo: 'resolucion', fecha: '2026-11-10', acto: undefined, resolucion: 'UNO', sumilla: undefined },
+    ])
+    // La misma actuación copiada de la página web no debe avisarse otra vez
+    expect(f.movimientos[0].huella).toBe(leerFichaCej(ficha(DOS)).movimientos[0].huella)
+    // Según el visor de PDF, las columnas quedan a un espacio y las páginas se separan con \f
+    expect(leerFichaCej(impreso.replace(/ +/g, ' ').replace('\nSumilla: TRASLADO', '\fSumilla: TRASLADO'))).toEqual(f)
+  })
+
   it('distingue dos actuaciones idénticas del mismo día', () => {
     const h = leerFichaCej(ficha(UNO + UNO)).movimientos.map((m) => m.huella)
     expect(new Set(h).size).toBe(2)
@@ -84,6 +137,21 @@ describe('importar la ficha del CEJ', () => {
     const { leer } = await preparar()
     await leer(ficha(DOS))
     expect(await leer(ficha(UNO))).toMatchObject({ avisos: 0, nuevos: [{ resolucion: 'UNO' }] })
+  })
+
+  it('si todo lo copiado es nuevo, pide la página siguiente y avisa también de lo que trae', async () => {
+    const { c, leer } = await preparar()
+    const TRES = mov(4, '15/12/2026', 'AUTO', 'TRES', 'CITA A AUDIENCIA')
+    const PAGINAS = 'Principal 1 2 > >>\n'
+    expect((await leer(ficha(UNO + PAGINAS))).puedeFaltar).toBe(false)
+    const primera = await leer(ficha(TRES + PAGINAS))
+    expect(primera).toMatchObject({ avisos: 1, puedeFaltar: true })
+    const segunda = await leer(ficha(DOS + UNO + PAGINAS))
+    expect(segunda).toMatchObject({ avisos: 1, puedeFaltar: false })
+    const total = sumarPagina(primera, segunda)
+    expect(total.nuevos.map((m) => m.resolucion)).toEqual(['TRES', 'DOS'])
+    expect(total).toMatchObject({ avisos: 2, puedeFaltar: false })
+    expect(await c.notificaciones.listar()).toHaveLength(2)
   })
 
   it('un escrito nuevo se detecta, pero no crea aviso', async () => {

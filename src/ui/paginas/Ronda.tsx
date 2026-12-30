@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { registrarAccion } from '@/application/casos-uso/acciones'
-import { importarFichaCej, type ResultadoCej } from '@/application/casos-uso/cej'
+import { importarFichaCej, sumarPagina, type ResultadoCej } from '@/application/casos-uso/cej'
 import { tituloMovimiento } from '@/domain/cej/leer-ficha'
 import { colaRonda, URL_CEJ, type ItemRonda } from '@/domain/agenda/seguimiento'
 import { parsearNumeroExpediente } from '@/domain/expediente/numero-expediente'
@@ -95,10 +95,11 @@ export function Ronda() {
 
   /** Lee la ficha copiada del CEJ y compara con lo guardado. */
   const leerFicha = async (texto: string) => {
-    if (!exp || guardando || leido) return
+    if (!exp || guardando || (leido && !leido.puedeFaltar)) return
     setGuardando(true)
     try {
-      setLeido(await importarFichaCej(c, { expediente: exp, texto, responsable: responsable() }))
+      const r = await importarFichaCej(c, { expediente: exp, texto, responsable: responsable() })
+      setLeido(leido ? sumarPagina(leido, r) : r)
     } catch (e) {
       toast.error((e as Error).message)
     } finally {
@@ -151,12 +152,12 @@ export function Ronda() {
     const alPulsar = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
       if (e.ctrlKey || e.metaKey || e.altKey || t.closest('input, textarea, select, [contenteditable]')) return
+      // Mientras se guarda no se cambia de expediente: el resultado aparecería en otro
+      if (guardandoRef.current) return
       if (leido) {
         if (e.key === 'ArrowRight') (e.preventDefault(), avanzar(leido.nuevos.length && !leido.primeraLectura ? 'novedad' : 'sin-novedad'))
         return
       }
-      // Mientras se guarda no se cambia de expediente: el resultado aparecería en otro
-      if (guardandoRef.current) return
       const k = e.key.toLowerCase()
       if (k === 's') (e.preventDefault(), void registrarRef.current(false))
       else if (k === 'h') (e.preventDefault(), setNovedad(''), setTimeout(() => areaNovedad.current?.focus(), 0))
@@ -349,7 +350,18 @@ export function Ronda() {
                     ? 'Los actos del juzgado ya están en Notificaciones. Define su plazo cuando llegue la notificación.'
                     : 'La revisión quedó en el historial.'}
               </p>
-              {leido.masPaginas && <p className="text-sm text-warning-foreground">El CEJ reparte este expediente en varias páginas y se leyó solo la que copiaste. Comprueba que era la que tiene lo más reciente.</p>}
+              {leido.puedeFaltar ? (
+                <div className="grid justify-items-start gap-2">
+                  <p className="text-sm text-warning-foreground">
+                    Todo lo de esta página es nuevo y el CEJ tiene más: puede faltar algo. Allí pasa a la página siguiente, cópiala y pégala aquí.
+                  </p>
+                  <Button variant="outline" onClick={() => void pegarFicha()} disabled={guardando}>
+                    <ClipboardCopyIcon aria-hidden /> {guardando ? 'Leyendo…' : 'Pegar página siguiente'}
+                  </Button>
+                </div>
+              ) : (
+                leido.masPaginas && <p className="text-sm text-muted-foreground">Se leyó solo la página que copiaste. Lo más reciente está en la página 1 del CEJ.</p>
+              )}
               {!leido.primeraLectura && leido.nuevos.length > 0 && (
                 <ul className="grid max-h-72 gap-3 overflow-y-auto">
                   {leido.nuevos.map((m) => (
@@ -390,7 +402,7 @@ export function Ronda() {
 
           <div className={cn('flex flex-wrap gap-2 border-t border-separator pt-5')}>
             {leido ? (
-              <Button onClick={() => avanzar(leido.nuevos.length && !leido.primeraLectura ? 'novedad' : 'sin-novedad')}>Siguiente expediente</Button>
+              <Button disabled={guardando} onClick={() => avanzar(leido.nuevos.length && !leido.primeraLectura ? 'novedad' : 'sin-novedad')}>Siguiente expediente</Button>
             ) : novedad === null ? (
               <>
                 <Button variant="outline" onClick={() => void registrar(false)} disabled={guardando}>
