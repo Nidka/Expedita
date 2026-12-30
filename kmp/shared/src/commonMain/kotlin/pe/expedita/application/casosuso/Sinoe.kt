@@ -8,6 +8,7 @@ import pe.expedita.application.MensajeCorreo
 import pe.expedita.domain.Notificacion
 import pe.expedita.domain.OrigenNotificacion
 import pe.expedita.domain.notificaciones.extraerDeCorreo
+import pe.expedita.domain.plazos.CalendarioHabil
 import pe.expedita.domain.shared.hoyEnLima
 import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
@@ -20,7 +21,7 @@ data class ResultadoSinoe(
     val yaRegistrados: Int,
 )
 
-private val RE_DUPLICADO = Regex("duplicate key|ya existe|unique", RegexOption.IGNORE_CASE)
+internal val RE_DUPLICADO = Regex("duplicate key|ya existe|unique", RegexOption.IGNORE_CASE)
 
 /**
  * Equivale a `new Date(texto)` para las fechas que entrega el script de Gmail (ISO 8601).
@@ -47,6 +48,7 @@ suspend fun importarAvisosSinoe(c: Contenedor, mensajes: List<MensajeCorreo>): R
     val nuevas = ArrayList<Notificacion>()
     val sinNumero = ArrayList<MensajeCorreo>()
     var yaRegistrados = 0
+    var calendario: CalendarioHabil? = null
 
     // Del más antiguo al más nuevo, para que la bandeja quede en orden
     for (m in mensajes.sortedBy { it.fecha }) {
@@ -60,6 +62,7 @@ suspend fun importarAvisosSinoe(c: Contenedor, mensajes: List<MensajeCorreo>): R
             sinNumero.add(m)
             continue
         }
+        val cal = calendario ?: calendarioDeOrg(c).also { calendario = it }
         try {
             val r = registrarNotificacion(
                 c,
@@ -72,6 +75,7 @@ suspend fun importarAvisosSinoe(c: Contenedor, mensajes: List<MensajeCorreo>): R
                     origen = OrigenNotificacion.GMAIL,
                     origenRef = m.id,
                 ),
+                cal,
             )
             nuevas.add(r.notificacion)
             existentes.add(m.id)

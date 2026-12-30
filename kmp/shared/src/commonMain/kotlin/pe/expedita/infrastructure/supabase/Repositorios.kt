@@ -29,6 +29,7 @@ import pe.expedita.domain.*
 import pe.expedita.domain.avance.AvanceCliente
 import pe.expedita.domain.avance.EnlaceCliente
 import pe.expedita.domain.avance.generarToken
+import pe.expedita.domain.cej.MovimientoLeido
 import pe.expedita.domain.escritos.ModeloEscrito
 import pe.expedita.domain.plazos.FERIADOS_NACIONALES
 import pe.expedita.domain.plazos.Feriado
@@ -44,6 +45,18 @@ private const val PAGINA = 1000L
 
 private fun PostgrestResult.filas(): List<JsonObject> = filasDe(data)
 
+/** PostgREST limita a 1000 filas por consulta: pide páginas hasta la última. */
+private suspend fun todasLasPaginas(pedir: suspend (desde: Long, hasta: Long) -> PostgrestResult): List<JsonObject> {
+    val filas = ArrayList<JsonObject>()
+    var desde = 0L
+    while (true) {
+        val lote = pedir(desde, desde + PAGINA - 1).filas()
+        filas.addAll(lote)
+        if (lote.size < PAGINA) return filas
+        desde += PAGINA
+    }
+}
+
 internal open class RepoSupabase<T : Any>(
     protected val sb: ClienteSupabase,
     protected val tabla: String,
@@ -56,21 +69,15 @@ internal open class RepoSupabase<T : Any>(
     protected fun dec(f: JsonObject): T = deFila(serializador, f)
 
     override suspend fun listar(): List<T> = consulta {
-        val filas = ArrayList<JsonObject>()
-        // PostgREST limita a 1000 filas por consulta: se pagina.
-        var desde = 0L
-        while (true) {
-            val r = q().select(Columns.ALL) {
+        todasLasPaginas { desde, hasta ->
+            q().select(Columns.ALL) {
                 filter { eq("org_id", org()) }
                 order(columnaOrden, if (ascendente) Order.ASCENDING else Order.DESCENDING)
-                range(desde, desde + PAGINA - 1)
+                // Desempate: sin él, filas con la misma fecha pueden repetirse o faltar entre páginas
+                order("id", Order.ASCENDING)
+                range(desde, hasta)
             }
-            val lote = r.filas()
-            filas.addAll(lote)
-            if (lote.size < PAGINA) break
-            desde += PAGINA
-        }
-        filas.map(::dec)
+        }.map(::dec)
     }
 
     override suspend fun obtener(id: Id): T? = consulta {
@@ -146,14 +153,53 @@ internal fun modelosSupabase(sb: ClienteSupabase, org: OrgActual): ModeloRepo =
 internal fun audienciasSupabase(sb: ClienteSupabase, org: OrgActual): AudienciaRepo =
     RepoSupabase(sb, "audiencias", org, Audiencia.serializer(), "fecha", true)
 
+internal class MovimientosCejSupabase(private val sb: ClienteSupabase, private val org: OrgActual) : MovimientosCejRepo {
+    override suspend fun delExpediente(expedienteId: Id): List<MovimientoCej> = consulta {
+        todasLasPaginas { desde, hasta ->
+            sb.cliente.postgrest.from("movimientos_cej").select(Columns.ALL) {
+                filter { eq("expediente_id", expedienteId) }
+                order("fecha", Order.DESCENDING)
+                order("id", Order.ASCENDING)
+                range(desde, hasta)
+            }
+        }.map { deFila(MovimientoCej.serializer(), it) }
+    }
+
+    override suspend fun guardar(expedienteId: Id, movimientos: List<MovimientoLeido>): List<MovimientoCej> = consulta {
+        val o = org()
+        // Todas las filas llevan las mismas columnas: PostgREST lo exige al insertar en lote
+        val filas = movimientos.map { m ->
+            buildJsonObject {
+                put("org_id", o)
+                put("expediente_id", expedienteId)
+                put("huella", m.huella)
+                put("tipo", m.tipo.valor)
+                put("fecha", m.fecha.toString())
+                put("acto", m.acto)
+                put("resolucion", m.resolucion)
+                put("sumilla", m.sumilla)
+            }
+        }
+        sb.cliente.postgrest.from("movimientos_cej").upsert(filas) {
+            onConflict = "org_id,expediente_id,huella"
+            ignoreDuplicates = true
+            select()
+        }.filas().map { deFila(MovimientoCej.serializer(), it) }
+    }
+}
+
 internal class VisitasSupabase(private val sb2: ClienteSupabase, org: OrgActual) :
     RepoSupabase<Visita>(sb2, "visitas", org, Visita.serializer(), "fecha", false), VisitaRepo {
 
     override suspend fun listarConItems(): List<Visita> = consulta {
-        q().select(Columns.raw("*, visita_items(*)")) {
-            filter { eq("org_id", org()) }
-            order("fecha", Order.DESCENDING)
-        }.filas().map { f ->
+        todasLasPaginas { desde, hasta ->
+            q().select(Columns.raw("*, visita_items(*)")) {
+                filter { eq("org_id", org()) }
+                order("fecha", Order.DESCENDING)
+                order("id", Order.ASCENDING)
+                range(desde, hasta)
+            }
+        }.map { f ->
             val items = (f["visita_items"] as? JsonArray).orEmpty().map { deFila(VisitaItem.serializer(), it as JsonObject) }
             dec(JsonObject(f - "visita_items")).copy(items = items)
         }
@@ -227,6 +273,13 @@ internal class ConfigSupabase(private val sb: ClienteSupabase, private val org: 
         val r = sb.cliente.postgrest.rpc("token_integracion", buildJsonObject { put("p_org", org()) })
         val clave = (JSON_FILA.parseToJsonElement(r.data) as? JsonPrimitive)?.content ?: ""
         DatosIntegracion(sb.config.supabaseUrl.orEmpty(), sb.config.supabaseAnonKey.orEmpty(), clave)
+    }
+
+    override suspend fun ultimaRevisionSinoe(): String? = consulta {
+        sb.cliente.postgrest.from("sinoe_revisiones").select(Columns.raw("revisado_en")) {
+            filter { eq("org_id", org()) }
+            limit(1)
+        }.filas().firstOrNull()?.texto("revisado_en")
     }
 
     override suspend fun feriados(): List<Feriado> = consulta {

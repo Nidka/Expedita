@@ -11,6 +11,7 @@ import type {
   GmailPort,
   GeneradorWord,
   ModeloRepo,
+  MovimientosCejRepo,
   EquipoRepo,
   ExpedienteRepo,
   JuzgadoRepo,
@@ -27,6 +28,7 @@ export interface Contenedor {
   acciones: AccionRepo
   notificaciones: NotificacionRepo
   audiencias: AudienciaRepo
+  movimientosCej: MovimientosCejRepo
   visitas: VisitaRepo
   juzgados: JuzgadoRepo
   config: ConfigRepo

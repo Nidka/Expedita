@@ -13,7 +13,7 @@ const TABLA_DE: Partial<Record<keyof Contenedor, string>> = {
 }
 
 /** Métodos que solo leen: no disparan recarga. Todo lo demás se considera escritura. */
-const LECTURAS = new Set(['listar', 'obtener', 'porNumero', 'listarConItems', 'feriados', 'datosIntegracion', 'constructor'])
+const LECTURAS = new Set(['listar', 'obtener', 'porNumero', 'listarConItems', 'feriados', 'datosIntegracion', 'ultimaRevisionSinoe', 'constructor'])
 
 /**
  * Las escrituras propias se reflejan al instante, sin depender de que Realtime devuelva el evento

@@ -36,6 +36,8 @@ export function previsualizarPlazo(cal: CalendarioHabil, cmd: Pick<RegistrarNoti
 export async function registrarNotificacion(
   c: Contenedor,
   cmd: RegistrarNotificacionCmd,
+  /** Al registrar varias seguidas, se pasa ya cargado para no pedirlo en cada una */
+  calendario?: CalendarioHabil,
 ): Promise<{ notificacion: Notificacion; expedienteCreado?: Expediente }> {
   const num = parsearNumeroExpediente(cmd.numero)
   if (!num) throw new Error('El número de expediente no tiene el formato del Poder Judicial.')
@@ -51,7 +53,7 @@ export async function registrarNotificacion(
     })
   }
 
-  const cal = await calendarioDeOrg(c)
+  const cal = calendario ?? (await calendarioDeOrg(c))
   const computo = previsualizarPlazo(cal, cmd)
   const efecto = computo?.efecto ?? fechaEfecto(cal, cmd.recibido, cmd.casilla)
 

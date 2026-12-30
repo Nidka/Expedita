@@ -207,6 +207,10 @@ fun Shell(estudio: EstudioEnVivo) {
     val datosVivos by estudio.datos.collectAsState()
     val pendientes = datosVivos.notificaciones.count { it.estado == pe.expedita.domain.EstadoNotificacion.PENDIENTE }
     androidx.compose.runtime.LaunchedEffect(sinoe) { sinoe.vigilar() }
+    androidx.lifecycle.compose.LifecycleResumeEffect(estudio) {
+        estudio.alVolver()
+        onPauseOrDispose { }
+    }
     val entrada by nav.currentBackStackEntryAsState()
     val pestanaAjustes = entrada?.takeIf { it.destination.hasRoute<RutaAjustes>() }?.let { e -> runCatching { e.toRoute<RutaAjustes>().pestana }.getOrNull() }
     val actual = Ubicacion(entrada?.destination, pestanaAjustes)

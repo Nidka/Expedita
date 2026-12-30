@@ -16,7 +16,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useContenedor, useDatos } from '../contexto'
 import { useSinoe } from '../sinoe'
 import { DefinirPlazo } from '../componentes/DefinirPlazo'
-import type { Notificacion } from '@/domain/entidades'
+import { esAvisoCej, type Notificacion } from '@/domain/entidades'
 
 const HORA = new Intl.DateTimeFormat('es-PE', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Lima' })
 import { BotonEnlace, Campo, EncabezadoPagina, EstadoVacio, FRANJA_SEVERIDAD, Lista, Mono, SelectNativo, Vence } from '../componentes/base'
@@ -274,9 +274,9 @@ export function Bandeja() {
                   )}
                   <p className="font-semibold text-pretty">
                     {n.asunto}
-                    {n.origen === 'gmail' && (
+                    {(n.origen === 'gmail' || esAvisoCej(n)) && (
                       <span className="ml-2 inline-block rounded bg-secondary px-1.5 py-0.5 align-middle text-[0.6875rem] font-semibold text-secondary-foreground">
-                        SINOE
+                        {esAvisoCej(n) ? 'CEJ' : 'SINOE'}
                       </span>
                     )}
                   </p>
@@ -288,8 +288,8 @@ export function Bandeja() {
                     ) : (
                       <Mono>{n.numero}</Mono>
                     )}
-                    {' · '}notificada {fecha(n.recibido)}
-                    {n.casilla ? ' por casilla' : ''}
+                    {' · '}
+                    {esAvisoCej(n) && !n.vencimiento ? `vista en el CEJ el ${fecha(n.recibido)}` : `notificada ${fecha(n.recibido)}${n.casilla ? ' por casilla' : ''}`}
                     {estado === 'atendida' && n.atendidaEn ? ` · atendida ${fecha(n.atendidaEn)}` : ''}
                   </p>
                   {n.resumen && <p className="mt-2 max-w-2xl text-sm leading-relaxed text-foreground/85">{n.resumen}</p>}

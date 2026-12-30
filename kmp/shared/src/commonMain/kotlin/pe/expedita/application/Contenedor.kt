@@ -10,6 +10,7 @@ data class Contenedor(
     val acciones: AccionRepo,
     val notificaciones: NotificacionRepo,
     val audiencias: AudienciaRepo,
+    val movimientosCej: MovimientosCejRepo,
     val visitas: VisitaRepo,
     val juzgados: JuzgadoRepo,
     val config: ConfigRepo,

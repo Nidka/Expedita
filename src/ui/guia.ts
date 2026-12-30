@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { pasosDeLaGuia, progreso, siguientePaso, type PasoId } from '@/domain/guia/primeros-pasos'
 import { modoDemo } from '@/infrastructure/composicion'
 import { useContenedor, useDatos } from './contexto'
-import { CLAVE_DEFINIDA } from './paginas/Cuenta'
+import { CLAVE_DEFINIDA } from './clave-definida'
 
 /**
  * Estado de la guía de primeros pasos. Lo que se detecta sale de los datos; lo que se marca
@@ -78,7 +78,7 @@ export function useGuia() {
     ...equipo,
     accionesPropias: d.acciones.filter((a) => a.creadoPor === miembro.userId || (modoDemo && a.origen === 'manual')).length,
     claveDefinida: modoDemo || leer(CLAVE_DEFINIDA) === '1',
-    config: d.config,
+    config: { ...d.config, sinoe: Boolean(d.config.gmailUrl) || d.notificaciones.some((n) => n.origen === 'gmail') },
     marcados,
   })
 

@@ -8,9 +8,9 @@ import { descargar, generarCSV } from '@/application/exportar'
 import type { Invitacion, RegistroAuditoria } from '@/application/ports'
 import { describirCambio } from '@/domain/auditoria'
 import { emparejar, type CatalogoDrive } from '@/domain/documentos/drive'
+import type { Contenedor } from '@/application/contenedor'
 import scriptDrive from '../../../scripts/google/expedita-drive.gs?raw'
-import scriptGmail from '../../../scripts/google/expedita-gmail.gs?raw'
-import scriptRecordatorio from '../../../scripts/google/expedita-recordatorio.gs?raw'
+import scriptCorreo from '../../../scripts/google/expedita-correo.gs?raw'
 import { extraerDeCorreo } from '@/domain/notificaciones/extraer'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { Miembro, Rol } from '@/domain/entidades'
@@ -610,6 +610,19 @@ function Actividad() {
   )
 }
 
+/** Copia el script con los datos del estudio ya puestos: quien lo instala no tiene que copiar nada más. */
+async function copiarConDatos(c: Contenedor, script: string) {
+  const d = await c.config.datosIntegracion()
+  await navigator.clipboard.writeText(
+    script
+      .replace('__SUPABASE_URL__', d.supabaseUrl)
+      .replace('__CLAVE_PUBLICA__', d.clavePublica)
+      .replace('__CLAVE_ESTUDIO__', d.claveEstudio)
+      .replace('__APP_URL__', window.location.origin),
+  )
+  toast.success('Script copiado con los datos del estudio', { description: 'Pégalo en script.google.com y ejecuta «activar».' })
+}
+
 /** Ajustes → Recordatorio: correo diario de lo urgente (RF-42), enviado por un script de Google del estudio. */
 function Recordatorio() {
   const c = useContenedor()
@@ -618,14 +631,7 @@ function Recordatorio() {
   const copiar = async () => {
     setCopiando(true)
     try {
-      const d = await c.config.datosIntegracion()
-      const texto = scriptRecordatorio
-        .replace('__SUPABASE_URL__', d.supabaseUrl)
-        .replace('__CLAVE_PUBLICA__', d.clavePublica)
-        .replace('__CLAVE_ESTUDIO__', d.claveEstudio)
-        .replace('__APP_URL__', window.location.origin)
-      await navigator.clipboard.writeText(texto)
-      toast.success('Script copiado con los datos del estudio', { description: 'Pégalo en script.google.com y ejecuta «activar».' })
+      await copiarConDatos(c, scriptCorreo)
     } catch (e) {
       toast.error((e as Error).message)
     } finally {
@@ -640,7 +646,8 @@ function Recordatorio() {
           <CardTitle className="text-[1.0625rem] font-semibold">Recordatorio diario por correo</CardTitle>
           <CardDescription>
             De lunes a viernes a las 8:00 (hora de Lima) llega a todo el equipo un correo con lo vencido, lo que vence en los próximos 7 días y las
-            audiencias de los próximos 3 días. Si no hay nada pendiente, no se envía. Lo envía el Gmail del estudio, sin límites de Supabase.
+            audiencias de los próximos 3 días. Si no hay nada pendiente, no se envía. Es el mismo script de Ajustes → SINOE: si ya lo activaste, no
+            tienes que hacer nada más.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-5">
@@ -660,14 +667,14 @@ function Recordatorio() {
               , crea un proyecto nuevo, pega el script y guarda.
             </li>
             <li>
-              Elige la función <strong>activar</strong>, pulsa <strong>Ejecutar</strong> y autoriza. Queda programado.
+              Elige la función <strong>activar</strong>, pulsa <strong>Ejecutar</strong> y autoriza. Quedan activos el recordatorio y los avisos del SINOE.
             </li>
             <li>
               Para probarlo al momento, ejecuta <strong>enviarAhora</strong>: llega el correo a todo el equipo.
             </li>
           </ol>
           <p className="rounded-lg bg-warning-soft px-4 py-3 text-sm text-warning-foreground">
-            El script lleva la clave secreta del estudio: no lo compartas fuera del estudio. Para quitar el recordatorio, ejecuta <strong>desactivar</strong>.
+            El script lleva la clave secreta del estudio: no lo compartas fuera del estudio. Para quitar solo el recordatorio, pon <strong>RECORDATORIO_DIARIO = false</strong> y ejecuta <strong>activar</strong>.
           </p>
         </CardContent>
       </Card>
@@ -681,6 +688,8 @@ function Recordatorio() {
   )
 }
 
+const FECHA_HORA = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', dateStyle: 'medium', timeStyle: 'short' })
+
 /** Ajustes → SINOE: conexión con el Gmail que recibe los avisos de notificación. */
 function Sinoe() {
   const c = useContenedor()
@@ -693,10 +702,9 @@ function Sinoe() {
 
   const copiarScript = async () => {
     try {
-      await navigator.clipboard.writeText(scriptGmail)
-      toast.success('Script copiado', { description: 'Pégalo en script.google.com.' })
-    } catch {
-      toast.error('No se pudo copiar')
+      await copiarConDatos(c, scriptCorreo)
+    } catch (e) {
+      toast.error((e as Error).message)
     }
   }
 
@@ -721,8 +729,16 @@ function Sinoe() {
     }
   }
 
+  // Al volver de script.google.com la hora aparece sola
+  const [revisado, setRevisado] = useState<string>()
+  useEffect(() => {
+    const leer = () => void c.config.ultimaRevisionSinoe().then(setRevisado, () => {})
+    leer()
+    const id = window.setInterval(leer, 20_000)
+    return () => window.clearInterval(id)
+  }, [c])
+
   const conectado = Boolean(config.gmailUrl && config.gmailToken && config.gmailUrl !== 'demo')
-  const codigo = 'rounded bg-muted px-1 font-mono text-xs'
 
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -730,67 +746,78 @@ function Sinoe() {
         <CardHeader>
           <CardTitle className="text-[1.0625rem] font-semibold">Avisos del SINOE desde Gmail</CardTitle>
           <CardDescription>
-            Mientras alguien del estudio tenga Expedita abierta, cada 10 minutos se revisa el correo y cada aviso nuevo entra a la bandeja con su
-            expediente. El script solo lee; no envía ni borra correos, y no se guarda ninguna contraseña del SINOE.
+            Google revisa el correo cada 5 minutos, aunque Expedita esté cerrada. Cada aviso entra a Notificaciones con su expediente y el equipo recibe
+            un correo. El mismo script envía el recordatorio diario. No se guarda ninguna contraseña del SINOE.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <ol className="grid list-decimal gap-3 pl-5 text-sm leading-relaxed marker:font-semibold marker:text-muted-foreground">
             <li>
-              Con la cuenta de Gmail que recibe los avisos, entra a{' '}
-              <a className="text-primary underline-offset-2 hover:underline" href="https://script.google.com/home/projects/create" target="_blank" rel="noreferrer">
-                script.google.com
-              </a>{' '}
-              y crea un proyecto nuevo.
-            </li>
-            <li>
-              Borra lo que aparece, pega el script{' '}
+              Pulsa{' '}
               <Button variant="outline" size="xs" onClick={copiarScript} className="align-middle">
                 <CopyIcon aria-hidden /> Copiar script
               </Button>{' '}
-              y guarda.
+              (ya incluye los datos del estudio).
             </li>
             <li>
-              Si los avisos no llegan desde una dirección <code className={codigo}>@pj.gob.pe</code>, ajusta la línea <code className={codigo}>CONSULTA</code> (se escribe igual
-              que en el buscador de Gmail).
+              Con el Gmail que recibe los avisos entra a{' '}
+              <a className="text-primary underline-offset-2 hover:underline" href="https://script.google.com/home/projects/create" target="_blank" rel="noreferrer">
+                script.google.com
+              </a>
+              , crea un proyecto nuevo, pega el script y guarda.
             </li>
             <li>
-              Elige la función <strong>configurar</strong>, pulsa <strong>Ejecutar</strong> y autoriza. En el registro aparece la <strong>CLAVE</strong>.
+              Elige la función <strong>activar</strong>, pulsa <strong>Ejecutar</strong> y autoriza. Se hace una sola vez.
             </li>
-            <li>
-              <strong>Implementar → Nueva implementación → Aplicación web</strong>: «Ejecutar como: Yo» y «Quién tiene acceso: Cualquier usuario». Copia la
-              URL que termina en <code className={codigo}>/exec</code>.
-            </li>
-            <li>Pega la URL y la clave aquí y pulsa «Guardar y probar».</li>
           </ol>
+          <p className="mt-5 rounded-lg bg-warning-soft px-4 py-3 text-sm text-warning-foreground">
+            El script lleva la clave secreta del estudio: no lo compartas. Para dejar de usarlo, ejecuta <strong>desactivar</strong>.
+          </p>
         </CardContent>
       </Card>
 
       <div className="grid content-start gap-8">
         <Card>
           <CardHeader>
-            <CardTitle className="text-[1.0625rem] font-semibold">{conectado ? 'Conexión' : 'Datos de conexión'}</CardTitle>
-            {conectado && <CardDescription>El correo está conectado y se revisa automáticamente.</CardDescription>}
+            <CardTitle className="text-[1.0625rem] font-semibold">Estado</CardTitle>
+            <CardDescription>
+              {revisado
+                ? `Activado. Última revisión del correo: ${FECHA_HORA.format(new Date(revisado))}`
+                : 'Aún no se ha activado. Cuando ejecutes «activar», aquí verás la hora de la última revisión.'}
+            </CardDescription>
           </CardHeader>
-          <CardContent>
-            <form onSubmit={guardarYProbar} noValidate className="grid gap-4">
-              <Campo etiqueta="URL del script (termina en /exec)">
-                {(p) => <Input {...p} type="url" placeholder="https://script.google.com/macros/s/…/exec" value={url} onChange={(e) => setUrl(e.target.value)} />}
-              </Campo>
-              <Campo etiqueta="Clave" ayuda="La que aparece en el registro al ejecutar «configurar».">
-                {(p) => <Input {...p} className="font-mono" autoComplete="off" value={clave} onChange={(e) => setClave(e.target.value)} />}
-              </Campo>
-              {error && (
-                <p role="alert" className="text-sm font-medium text-destructive">
-                  {error}
-                </p>
-              )}
-              <Button type="submit" disabled={probando || !url.trim() || !clave.trim()} className="justify-self-start">
-                {probando ? 'Leyendo el correo…' : 'Guardar y probar'}
-              </Button>
-            </form>
+          <CardContent className="text-sm text-muted-foreground">
+            El correo del SINOE es solo un aviso y puede no llegar: entra también a la casilla con regularidad.
           </CardContent>
         </Card>
+
+        {/* Instalaciones anteriores, por URL: siguen funcionando mientras la app esté abierta */}
+        {conectado && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-[1.0625rem] font-semibold">Conexión anterior</CardTitle>
+              <CardDescription>Sigue funcionando solo con Expedita abierta. Con el script nuevo ya no hace falta.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={guardarYProbar} noValidate className="grid gap-4">
+                <Campo etiqueta="URL del script (termina en /exec)">
+                  {(p) => <Input {...p} type="url" placeholder="https://script.google.com/macros/s/…/exec" value={url} onChange={(e) => setUrl(e.target.value)} />}
+                </Campo>
+                <Campo etiqueta="Clave" ayuda="La que aparece en el registro al ejecutar «configurar».">
+                  {(p) => <Input {...p} className="font-mono" autoComplete="off" value={clave} onChange={(e) => setClave(e.target.value)} />}
+                </Campo>
+                {error && (
+                  <p role="alert" className="text-sm font-medium text-destructive">
+                    {error}
+                  </p>
+                )}
+                <Button type="submit" disabled={probando || !url.trim() || !clave.trim()} className="justify-self-start">
+                  {probando ? 'Leyendo el correo…' : 'Guardar y probar'}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+        )}
 
         {prueba && (
           <Card className="animate-entrar">

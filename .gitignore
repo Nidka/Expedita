@@ -44,3 +44,10 @@ prototipo/
 
 # Páginas de prueba locales (capturas): nunca se publican
 public/zz-*
+
+# Claves de los servicios y respaldos con datos de clientes
+!.env.servicios.example
+respaldos/
+
+# Entorno local de pruebas
+scripts/local/.datos/

@@ -111,7 +111,7 @@ internal fun PestanaExportar() {
 /** Lima es UTC−5 todo el año. */
 private val LIMA = UtcOffset(hours = -5)
 
-private fun horaLima(iso: String): String {
+internal fun horaLima(iso: String): String {
     val i = runCatching { Instant.parse(iso) }.getOrNull() ?: return iso
     val l = i.toLocalDateTime(FixedOffsetTimeZone(LIMA))
     return "${fechaMuyCorta(l.date)} ${l.hour.toString().padStart(2, '0')}:${l.minute.toString().padStart(2, '0')}"

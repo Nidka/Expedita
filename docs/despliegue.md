@@ -3,6 +3,37 @@
 Todo usa planes gratuitos, salvo el consumo de la IA (API de Claude).
 Tiempo estimado: 45 a 60 minutos la primera vez.
 
+## Todo en un lugar
+
+| Qué | Dónde |
+|---|---|
+| Dirección y clave pública de Supabase, direcciones de las webs | `servicios.json` (lo leen React, Kotlin, el calendario y los comandos) |
+| Claves secretas | `.env.servicios` (copia `.env.servicios.example`; Git lo ignora) |
+| Avisos del SINOE y recordatorio diario | un solo script, `scripts/google/expedita-correo.gs` |
+
+Comandos (necesitan Node 24.2 o más reciente; la primera vez, `npm install`):
+
+| Comando | Qué hace |
+|---|---|
+| `npm run estado` | Revisa Supabase, las webs, GitHub y los respaldos. No cambia nada ni pide claves |
+| `npm run local` | Expedita completa en esta PC, con datos de mentira y una cuenta de prueba (`-- --kmp` añade la versión Kotlin) |
+| `npm run probar:local` | Prueba todos los servicios juntos en esta PC, sin tocar los publicados |
+| `npm run verificar` | Tipos, estilo, pruebas, y que no se suban claves ni datos de clientes |
+| `npm run respaldar` | Respaldo cifrado en `respaldos/` (`-- --abrir <archivo>` lo descifra) |
+| `npm run migrar` | Aplica las migraciones que falten (`-- --ver` solo las muestra) |
+| `npm run desplegar` | Verifica, compila, respalda, migra y publica, en ese orden (`-- --kmp` incluye Kotlin; `-- --simular` no publica) |
+
+En Windows, si `npm run local` avisa que falta Visual C++: `winget install Microsoft.VCRedist.2015+.x64`.
+
+### Publicar por primera vez con estos comandos
+
+1. `npm run estado`: Supabase debe responder.
+2. Copia `.env.servicios.example` como `.env.servicios` y completa `SUPABASE_DB_URL` y `RESPALDO_CLAVE`.
+3. `npx wrangler login` (una vez).
+4. `npm run desplegar -- --simular` y, si todo está bien, `npm run desplegar`.
+
+> Un `git push` a `main` también publica la web React, pero **no** migra la base: antes ejecuta `npm run migrar`.
+
 | Pieza | Servicio | Costo |
 |---|---|---|
 | Página web y calendario | Cloudflare Workers | Gratis (permite uso comercial) |
@@ -16,7 +47,7 @@ Tiempo estimado: 45 a 60 minutos la primera vez.
 
 **Ya está hecho**
 
-- [x] Proyecto de Supabase creado y todas las migraciones de `supabase/migrations/` aplicadas.
+- [x] Proyecto de Supabase creado y migraciones aplicadas hasta `20261112000000_calendario.sql`.
 - [x] Web publicada en Cloudflare Workers (https://expedita.n00345487.workers.dev). Cada `git push` la vuelve a publicar.
 - [x] Acceso con contraseña, sin correo de confirmación (paso 7).
 - [x] Calendario por suscripción (`/calendario/<clave>.ics`) atendido por el worker.
@@ -58,15 +89,14 @@ Cada pantalla tiene un botón **?** junto al título que explica cómo funciona.
    - Región: **South America (São Paulo)**
    - Security: **Enable Data API** activado · **Automatically expose new tables** desactivado (el esquema otorga los permisos exactos) · **Enable automatic RLS** activado
    - Contraseña de la base de datos: genera una larga y **guárdala** (se usa para los respaldos).
-2. Cuando termine de crearse, abre **SQL Editor** → **New query**, pega todo el contenido de
-   `supabase/migrations/20261105000000_esquema_inicial.sql` y pulsa **Run**.
-   Debe terminar sin errores (crea tablas, permisos por estudio, auditoría y feriados).
+2. Cuando termine de crearse, pon `SUPABASE_DB_URL` en `.env.servicios` y ejecuta `npm run migrar`
+   (crea tablas, permisos por estudio, auditoría y feriados).
 3. **Authentication → Sign In / Providers → Email**: deja activado *Email* y *Confirm email*.
 4. **Authentication → URL Configuration**: en *Site URL* pon la dirección que te dé Cloudflare en el paso 4
    (por ejemplo `https://expedita.pages.dev`). Puedes volver a este paso al final.
 5. **Project Settings → API**: copia
-   - **Project URL** → será `VITE_SUPABASE_URL`
-   - **anon public** → será `VITE_SUPABASE_ANON_KEY`
+   - **Project URL** → `supabaseUrl` en `servicios.json`
+   - **anon public** (o *publishable*) → `supabaseAnonKey` en `servicios.json`
    (la *service_role* NO se usa en la página; no la compartas).
 
 ## 3. Clave de la IA (10 min)
@@ -91,14 +121,11 @@ Cada pantalla tiene un botón **?** junto al título que explica cómo funciona.
    - Build command: `npm run build`
    - Deploy command: `npx wrangler deploy` (lee `wrangler.jsonc`: publica `dist/` y el worker del calendario)
 3. **Environment variables** (Production):
-   - `VITE_SUPABASE_URL` = Project URL del paso 2
-   - `VITE_SUPABASE_ANON_KEY` = anon public del paso 2
-   - `NODE_VERSION` = `22`
+   - `NODE_VERSION` = `24` (la conexión con Supabase ya va en `servicios.json`)
 4. **Save and Deploy**. Al terminar te da la dirección (`https://expedita.<cuenta>.workers.dev`).
    Vuelve al paso 2.4 y pon esa dirección como *Site URL*.
 5. Cada `git push` a `main` vuelve a publicar la página automáticamente.
-6. Si algún día cambias de proyecto de Supabase, actualiza también `SUPABASE_URL` y `SUPABASE_ANON_KEY` en `wrangler.jsonc`
-   (los usa el calendario por suscripción; son los mismos valores públicos del navegador).
+6. Si algún día cambias de proyecto de Supabase, cambia solo `servicios.json` y vuelve a copiar el script de Google desde Ajustes.
 
 ## 5. Primer ingreso y equipo (5 min)
 
@@ -163,8 +190,9 @@ Además, cada persona puede crear su contraseña en **Mi cuenta** (clic en su no
 Ambos se conectan desde la app (**Ajustes → SINOE** y **Ajustes → Drive**), cada uno con un script de Google
 que se instala una sola vez en la cuenta correspondiente. La app muestra los pasos y el botón «Copiar script».
 
-- **SINOE**: con la app abierta por cualquier miembro, el correo se revisa cada 10 minutos y cada aviso entra a la
-  bandeja con su expediente (sin duplicados). Luego se usa «Definir plazo» para elegir el acto y calcular el vencimiento.
+- **SINOE**: se autoriza una vez y Google revisa el correo cada 5 minutos, aunque la app esté cerrada. Cada aviso entra a la
+  bandeja con su expediente (sin duplicados) y el equipo recibe un correo. Luego se usa «Definir plazo» para elegir el acto y
+  calcular el vencimiento. El mismo script envía el recordatorio diario. Requiere la migración `20261231000000_sinoe_automatico.sql`.
 - **Drive**: cada expediente muestra los archivos de la carpeta de su cliente (se empareja por nombre).
 
-Los scripts están en `scripts/google/`. Solo leen; no envían, borran ni copian archivos.
+Los scripts están en `scripts/google/`. El de Drive solo lee. El del correo (SINOE y recordatorio) lee los avisos y escribe al equipo; no borra ni modifica correos. El de Drive va aparte para no pedir acceso al Drive a quien solo usa el correo.

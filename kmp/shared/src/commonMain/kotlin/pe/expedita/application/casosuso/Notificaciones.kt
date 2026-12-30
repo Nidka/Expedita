@@ -49,8 +49,11 @@ fun previsualizarPlazo(cal: CalendarioHabil, cmd: RegistrarNotificacionCmd): Com
 
 data class ResultadoNotificacion(val notificacion: Notificacion, val expedienteCreado: Expediente? = null)
 
-/** RF-07 a RF-09: registra la notificación, calcula el plazo y crea el expediente si no existía. */
-suspend fun registrarNotificacion(c: Contenedor, cmd: RegistrarNotificacionCmd): ResultadoNotificacion {
+/**
+ * RF-07 a RF-09: registra la notificación, calcula el plazo y crea el expediente si no existía.
+ * Al registrar varias seguidas, [calendario] se pasa ya cargado para no pedirlo en cada una.
+ */
+suspend fun registrarNotificacion(c: Contenedor, cmd: RegistrarNotificacionCmd, calendario: CalendarioHabil? = null): ResultadoNotificacion {
     val num = parsearNumeroExpediente(cmd.numero)
         ?: throw ErrorDeNegocio("El número de expediente no tiene el formato del Poder Judicial.")
 
@@ -68,7 +71,7 @@ suspend fun registrarNotificacion(c: Contenedor, cmd: RegistrarNotificacionCmd):
         expedienteCreado = expediente
     }
 
-    val cal = calendarioDeOrg(c)
+    val cal = calendario ?: calendarioDeOrg(c)
     val computo = previsualizarPlazo(cal, cmd)
     val efecto = computo?.efecto ?: fechaEfecto(cal, cmd.recibido, cmd.casilla)
 

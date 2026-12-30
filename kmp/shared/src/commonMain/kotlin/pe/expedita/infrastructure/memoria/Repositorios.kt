@@ -18,6 +18,7 @@ import pe.expedita.domain.avance.EnlaceCliente
 import pe.expedita.domain.avance.construirAvance
 import pe.expedita.domain.avance.enlaceVigente
 import pe.expedita.domain.avance.generarToken
+import pe.expedita.domain.cej.MovimientoLeido
 import pe.expedita.domain.escritos.ModeloEscrito
 import pe.expedita.domain.plazos.FERIADOS_NACIONALES
 import pe.expedita.domain.plazos.Feriado
@@ -220,6 +221,20 @@ internal class VisitasMemoria(private val a: Almacen) : RepoMemoria<Visita>(
     }
 }
 
+private class MovimientosCejMemoria(private val almacen: Almacen) : MovimientosCejRepo {
+    private val filas = almacen.leer("movimientos_cej", MovimientoCej.serializer(), emptyList())
+    override suspend fun delExpediente(expedienteId: Id): List<MovimientoCej> = filas.filter { it.expedienteId == expedienteId }
+    override suspend fun guardar(expedienteId: Id, movimientos: List<MovimientoLeido>): List<MovimientoCej> {
+        val conocidas = delExpediente(expedienteId).mapTo(HashSet()) { it.huella }
+        val nuevas = movimientos.filter { conocidas.add(it.huella) }.map {
+            MovimientoCej(almacen.uid(), ORG_DEMO, expedienteId, it.huella, it.tipo, it.fecha, it.acto, it.resolucion, it.sumilla, almacen.ahora)
+        }
+        filas.addAll(nuevas)
+        almacen.escribir("movimientos_cej", MovimientoCej.serializer(), filas)
+        return nuevas
+    }
+}
+
 private class JuzgadosMemoria(private val almacen: Almacen) : JuzgadoRepo {
     private val filas = almacen.leer("juzgados", Juzgado.serializer(), emptyList())
     override suspend fun listar(): List<Juzgado> = filas.toList()
@@ -242,6 +257,7 @@ private class ConfigMemoria(private val almacen: Almacen, inicial: ConfigOrg) : 
 
     override suspend fun feriados(): List<Feriado> = FERIADOS_NACIONALES
     override suspend fun datosIntegracion() = DatosIntegracion("https://demo.supabase.co", "demo", "demo")
+    override suspend fun ultimaRevisionSinoe(): String? = null
 }
 
 private class EquipoMemoria(private val a: Almacen) : EquipoRepo {
@@ -336,6 +352,7 @@ fun contenedorMemoria(opciones: OpcionesMemoria = OpcionesMemoria()): Contenedor
             "audiencias", almacen, Audiencia.serializer(), { it.id },
             { a, id, org, ahora -> a.copy(id = id, orgId = org, creadoEn = ahora) },
         ),
+        movimientosCej = MovimientosCejMemoria(almacen),
         visitas = VisitasMemoria(almacen),
         juzgados = JuzgadosMemoria(almacen),
         config = ConfigMemoria(almacen, opciones.config),

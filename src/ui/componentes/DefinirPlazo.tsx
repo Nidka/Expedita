@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { previsualizarPlazo } from '@/application/casos-uso/notificaciones'
-import type { Notificacion } from '@/domain/entidades'
+import { esAvisoCej, type Notificacion } from '@/domain/entidades'
 import { parsearNumeroExpediente } from '@/domain/expediente/numero-expediente'
 import { actosDeVia, viaPorEspecialidad } from '@/domain/plazos/catalogo'
 import { fechaEfecto } from '@/domain/plazos/computo'
@@ -22,9 +22,15 @@ export function DefinirPlazo({ notificacion, cerrar }: { notificacion: Notificac
   const actos = actosDeVia(via)
   const [actoId, setActoId] = useState(notificacion.actoId ?? '')
   const [casilla, setCasilla] = useState(notificacion.casilla)
+  // Lo visto en el CEJ no es una notificación: hay que indicar cuándo se notificó de verdad
+  const deCej = esAvisoCej(notificacion)
+  const [recibido, setRecibido] = useState(deCej ? '' : notificacion.recibido)
   const [manual, setManual] = useState('')
   const [guardando, setGuardando] = useState(false)
-  const computo = useMemo(() => previsualizarPlazo(d.calendario, { recibido: notificacion.recibido, casilla, actoId }), [d.calendario, notificacion.recibido, casilla, actoId])
+  const computo = useMemo(
+    () => (recibido ? previsualizarPlazo(d.calendario, { recibido, casilla, actoId }) : null),
+    [d.calendario, recibido, casilla, actoId],
+  )
 
   const guardar = async () => {
     setGuardando(true)
@@ -32,7 +38,7 @@ export function DefinirPlazo({ notificacion, cerrar }: { notificacion: Notificac
       await c.notificaciones.actualizar(notificacion.id, {
         actoId: actoId || undefined,
         casilla,
-        efecto: computo?.efecto ?? fechaEfecto(d.calendario, notificacion.recibido, casilla),
+        ...(recibido && { recibido, efecto: computo?.efecto ?? fechaEfecto(d.calendario, recibido, casilla) }),
         vencimiento: manual || computo?.vencimiento,
       })
       exito('Plazo definido', { pose: 'balanza', descripcion: manual || computo?.vencimiento ? `Vence el ${manual || computo?.vencimiento}` : undefined })
@@ -48,10 +54,15 @@ export function DefinirPlazo({ notificacion, cerrar }: { notificacion: Notificac
         <DialogHeader>
           <DialogTitle>Definir plazo</DialogTitle>
           <DialogDescription>
-            {notificacion.asunto} · notificada el {notificacion.recibido}
+            {notificacion.asunto} · {deCej ? 'vista en el CEJ' : 'notificada'} el {notificacion.recibido}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
+          {deCej && (
+            <Campo etiqueta="Fecha de notificación" ayuda="La de la cédula o la casilla, no la del CEJ. El plazo se cuenta desde esa fecha.">
+              {(p) => <Input {...p} type="date" value={recibido} max={d.hoy} onChange={(e) => setRecibido(e.target.value)} />}
+            </Campo>
+          )}
           <Campo etiqueta="Acto a cumplir">
             {(p) => (
               <SelectNativo {...p} value={actoId} onChange={(e) => setActoId(e.target.value)} autoFocus>
@@ -83,7 +94,7 @@ export function DefinirPlazo({ notificacion, cerrar }: { notificacion: Notificac
           <Button variant="outline" onClick={cerrar}>
             Cancelar
           </Button>
-          <Button onClick={guardar} disabled={guardando || (!actoId && !manual)}>
+          <Button onClick={guardar} disabled={guardando || (!actoId && !manual) || (!recibido && !manual)}>
             {guardando ? 'Guardando…' : 'Guardar plazo'}
           </Button>
         </DialogFooter>

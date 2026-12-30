@@ -12,10 +12,6 @@
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/calendario/*"]
-  },
-  // Valores públicos (los mismos que usa el navegador); la seguridad la ponen RLS y la clave del calendario.
-  "vars": {
-    "SUPABASE_URL": "https://apalpiswwmrpxkzswjss.supabase.co",
-    "SUPABASE_ANON_KEY": "sb_publishable_l9xIfYniwWbTgytdxrBQ-A_rxs_vh9d"
   }
+  // La conexión con Supabase se lee de servicios.json
 }

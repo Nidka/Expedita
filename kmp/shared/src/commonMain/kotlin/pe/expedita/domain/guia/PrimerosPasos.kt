@@ -23,7 +23,8 @@ enum class PasoId(val id: String) {
 
 data class ConfigGuia(
     val membreteTitulo: String? = null,
-    val gmailUrl: String? = null,
+    /** Hay avisos del SINOE entrando solos */
+    val sinoe: Boolean = false,
     val driveUrl: String? = null,
     val diasInhabiles: List<LocalDate>? = null,
 )
@@ -70,7 +71,7 @@ fun pasosDeLaGuia(s: EstadoParaGuia): List<PasoGuia> {
         p(PasoId.EQUIPO, s.miembros > 1 || s.invitaciones > 0),
         p(PasoId.PLAZOS, if ((s.config.diasInhabiles?.size ?: 0) > 0) true else null),
         p(PasoId.MEMBRETE, !s.config.membreteTitulo?.trim().isNullOrEmpty()),
-        p(PasoId.SINOE, !s.config.gmailUrl.isNullOrEmpty(), true),
+        p(PasoId.SINOE, s.config.sinoe, true),
         p(PasoId.RECORDATORIO, null, true),
         p(PasoId.DRIVE, !s.config.driveUrl.isNullOrEmpty(), true),
         p(PasoId.CALENDARIO, null, true),

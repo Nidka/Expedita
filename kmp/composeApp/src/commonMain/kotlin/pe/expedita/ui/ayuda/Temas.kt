@@ -116,7 +116,7 @@ val TEMAS: List<Tema> = listOf(
                 lista = listOf(
                     "Ruta de etapas: dónde está el proceso. Se actualiza al registrar una acción con cambio de etapa.",
                     "Historial: acciones, notificaciones y audiencias en orden.",
-                    "Consulta en el CEJ: el número desglosado y el botón para copiarlo (el CEJ se consulta a mano por su captcha).",
+                    "Consulta en el CEJ: el número desglosado y el botón para copiarlo (la consulta la haces tú; en Ronda CEJ pegas la ficha y Expedita detecta lo nuevo).",
                     "Documentos: la carpeta del cliente en el Drive del estudio.",
                     "Escrito: abre un modelo con los datos del expediente ya completados.",
                     "Compartir avance: un enlace para el cliente.",
@@ -402,14 +402,12 @@ val TEMAS: List<Tema> = listOf(
             SeccionAyuda(
                 pasos = listOf(
                     "Ajustes → SINOE → «Copiar script».",
-                    "Con el Gmail que recibe los avisos, entra a script.google.com y crea un proyecto nuevo. Pega el script y guarda.",
-                    "Elige la función «configurar», pulsa «Ejecutar» y autoriza. Copia la CLAVE que aparece en el registro.",
-                    "«Implementar» → «Nueva implementación» → «Aplicación web». Ejecutar como: Yo. Acceso: cualquier usuario. Copia la URL que termina en /exec.",
-                    "Vuelve a Expedita, pega URL y clave y pulsa «Guardar y probar».",
+                    "Con el Gmail que recibe los avisos, entra a script.google.com, crea un proyecto nuevo, pega el script y guarda.",
+                    "Elige la función «activar», pulsa «Ejecutar» y autoriza. No hay nada más que copiar.",
                 ),
             ),
             SeccionAyuda(
-                texto = "El script solo lee los avisos: no envía ni borra correos, y Expedita no guarda contraseñas del SINOE. Se revisa cada 10 minutos mientras alguien tenga Expedita abierta.",
+                texto = "Google revisa el correo cada 5 minutos, aunque Expedita y la computadora estén cerradas. Cada aviso entra con su expediente y el equipo recibe un correo. El script no borra ni modifica correos, y Expedita no guarda contraseñas del SINOE. El correo del SINOE es solo un aviso: entra también a la casilla con regularidad.",
             ),
         ),
         enlaces = listOf(Enlace("Ir a Ajustes → SINOE", "/ajustes?pestana=sinoe")),
@@ -425,7 +423,7 @@ val TEMAS: List<Tema> = listOf(
                     "Ajustes → Drive → «Copiar script».",
                     "Con la cuenta dueña del Drive, entra a script.google.com, crea un proyecto, pega el script y escribe el nombre de la carpeta principal en CARPETA_RAIZ.",
                     "Ejecuta «configurar», autoriza y copia la CLAVE.",
-                    "Implementa como aplicación web (como en el SINOE) y copia la URL /exec.",
+                    "«Implementar» → «Nueva implementación» → «Aplicación web». Ejecutar como: Yo. Acceso: cualquier usuario. Copia la URL /exec.",
                     "Pega URL y clave en Expedita y pulsa «Guardar y probar»: verás qué carpetas se emparejaron con cada cliente.",
                 ),
             ),
@@ -443,14 +441,14 @@ val TEMAS: List<Tema> = listOf(
         secciones = listOf(
             SeccionAyuda(
                 pasos = listOf(
-                    "Ajustes → Recordatorio → «Copiar script» (ya lleva los datos del estudio).",
+                    "Si ya activaste los avisos del SINOE, está activo: es el mismo script. Si no, Ajustes → Recordatorio → «Copiar script» (ya lleva los datos del estudio).",
                     "Con el Gmail del estudio, crea un proyecto en script.google.com, pega y guarda.",
                     "Ejecuta «activar» y autoriza: queda programado.",
                     "Para probarlo al momento, ejecuta «enviarAhora».",
                 ),
             ),
             SeccionAyuda(
-                texto = "Si no hay nada pendiente, ese día no se envía. Para quitarlo, ejecuta «desactivar».",
+                texto = "Si no hay nada pendiente, ese día no se envía. Para quitarlo sin perder los avisos del SINOE, pon RECORDATORIO_DIARIO = false en el script y ejecuta «activar».",
             ),
         ),
         enlaces = listOf(Enlace("Ir a Ajustes → Recordatorio", "/ajustes?pestana=recordatorio")),

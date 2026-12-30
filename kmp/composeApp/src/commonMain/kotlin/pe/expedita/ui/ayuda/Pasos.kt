@@ -79,18 +79,18 @@ val TEXTO_PASO: Map<String, TextoPaso> = mapOf(
         porQue = "Las notificaciones que llegan al Gmail del estudio entran solas, con su expediente, sin copiarlas a mano.",
         como = listOf(
             "Ajustes → SINOE → «Copiar script».",
-            "En script.google.com (con el Gmail que recibe los avisos) pega el script, ejecuta «configurar» e implementa como aplicación web.",
-            "Pega en Expedita la URL y la clave, y pulsa «Guardar y probar».",
+            "En script.google.com (con el Gmail que recibe los avisos) pega el script y guarda.",
+            "Elige «activar», pulsa «Ejecutar» y autoriza.",
         ),
         accion = Enlace("Conectar el SINOE", "/ajustes?pestana=sinoe"),
         tema = "sinoe",
-        minutos = 10,
+        minutos = 3,
     ),
     "recordatorio" to TextoPaso(
         titulo = "Activa el recordatorio diario",
         porQue = "De lunes a viernes a las 8:00 llega al equipo un correo con lo vencido y lo que vence en la semana.",
         como = listOf(
-            "Ajustes → Recordatorio → «Copiar script».",
+            "Si ya activaste los avisos del SINOE, está activo: es el mismo script. Si no, Ajustes → Recordatorio → «Copiar script».",
             "En script.google.com (con el Gmail del estudio) pega el script y ejecuta «activar».",
             "Para probarlo, ejecuta «enviarAhora».",
         ),

@@ -1,14 +1,10 @@
 import type { Contenedor } from '@/application/contenedor'
+import type { LectorExcel } from '@/application/ports'
 import { hoyEnLima } from '@/domain/shared/fecha'
 import { driveAppsScript, gmailAppsScript } from './google/apps-script'
-import { gmailDemo } from './memoria/gmail-demo'
-import { hojasDelLibro, leerHojaCuadro } from './excel/leer-cuadro'
-import { generadorWord } from './word/docx'
-import { driveDemo } from './memoria/drive-demo'
+import { generadorWord } from './word/generador'
 import { AsistenteClaude } from './ia/asistente-claude'
 import { conCambiosLocales } from './cambios-locales'
-import { contenedorMemoria } from './memoria/repositorios'
-import { sembrarDemo } from './memoria/semilla-demo'
 import { AuthSupabase } from './supabase/auth'
 import { supabaseConfigurado } from './supabase/cliente'
 import {
@@ -20,6 +16,7 @@ import {
   EnlacesClienteSupabase,
   ExpedientesSupabase,
   JuzgadosSupabase,
+  MovimientosCejSupabase,
   VisitasSupabase,
   audienciasSupabase,
   notificacionesSupabase,
@@ -30,8 +27,18 @@ export const modoDemo = !supabaseConfigurado
 
 /** Raíz de composición: el único lugar que conoce los adaptadores concretos. */
 export async function crearContenedor(): Promise<Contenedor> {
-  const excel = { leerHoja: leerHojaCuadro, hojas: hojasDelLibro }
+  // El lector de Excel solo se usa al importar: se descarga en ese momento
+  const excel: LectorExcel = {
+    leerHoja: async (archivo, hoja) => (await import('./excel/leer-cuadro')).leerHojaCuadro(archivo, hoja),
+    hojas: async (archivo) => (await import('./excel/leer-cuadro')).hojasDelLibro(archivo),
+  }
   if (modoDemo) {
+    const [{ contenedorMemoria }, { sembrarDemo }, { driveDemo }, { gmailDemo }] = await Promise.all([
+      import('./memoria/repositorios'),
+      import('./memoria/semilla-demo'),
+      import('./memoria/drive-demo'),
+      import('./memoria/gmail-demo'),
+    ])
     // Si cambia la semilla de demostración, se descarta la copia guardada en el navegador.
     const VERSION_SEMILLA = '4'
     try {
@@ -56,6 +63,7 @@ export async function crearContenedor(): Promise<Contenedor> {
     acciones: new AccionesSupabase(org),
     notificaciones: notificacionesSupabase(org),
     audiencias: audienciasSupabase(org),
+    movimientosCej: new MovimientosCejSupabase(org),
     visitas: new VisitasSupabase(org),
     juzgados: new JuzgadosSupabase(org),
     config: new ConfigSupabase(org),

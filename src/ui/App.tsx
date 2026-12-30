@@ -71,7 +71,8 @@ function AppPrivada() {
       const sinEstudio = await c.auth.usuarioSinEstudio()
       setEstado(sinEstudio ? { tipo: 'sin-estudio', email: sinEstudio.email } : { tipo: 'anonimo' })
     } catch {
-      setEstado({ tipo: 'anonimo' })
+      // Quien ya estaba dentro sigue dentro: un corte de internet no debe borrar lo que está escribiendo
+      setEstado((e) => (e.tipo === 'dentro' ? e : { tipo: 'anonimo' }))
     }
   }, [c])
 

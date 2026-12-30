@@ -13,6 +13,7 @@ import pe.expedita.domain.FilaJson
 import pe.expedita.domain.Id
 import pe.expedita.domain.Juzgado
 import pe.expedita.domain.Miembro
+import pe.expedita.domain.MovimientoCej
 import pe.expedita.domain.Notificacion
 import pe.expedita.domain.OperacionAuditada
 import pe.expedita.domain.Rol
@@ -20,6 +21,7 @@ import pe.expedita.domain.Visita
 import pe.expedita.domain.VisitaItem
 import pe.expedita.domain.avance.AvanceCliente
 import pe.expedita.domain.avance.EnlaceCliente
+import pe.expedita.domain.cej.MovimientoLeido
 import pe.expedita.domain.documentos.CatalogoDrive
 import pe.expedita.domain.escritos.ModeloEscrito
 import pe.expedita.domain.plazos.Feriado
@@ -84,6 +86,14 @@ interface AccionRepo : Repositorio<Accion> {
 typealias NotificacionRepo = Repositorio<Notificacion>
 typealias AudienciaRepo = Repositorio<Audiencia>
 
+/** Actuaciones ya leídas del CEJ, para detectar las nuevas. */
+interface MovimientosCejRepo {
+    suspend fun delExpediente(expedienteId: Id): List<MovimientoCej>
+
+    /** Guarda las que falten (por huella) y devuelve solo las que se agregaron. */
+    suspend fun guardar(expedienteId: Id, movimientos: List<MovimientoLeido>): List<MovimientoCej>
+}
+
 /** Un expediente por visitar, sin id (lo asigna el repositorio). Equivale a `Omit<VisitaItem, 'id' | 'visitaId'>`. */
 data class NuevoVisitaItem(
     val expedienteId: Id,
@@ -113,6 +123,9 @@ interface ConfigRepo {
 
     /** Datos para conectar scripts externos (recordatorio). Solo administradores. */
     suspend fun datosIntegracion(): DatosIntegracion
+
+    /** Última vez que el script de Google revisó el correo del SINOE (ISO 8601) */
+    suspend fun ultimaRevisionSinoe(): String?
 }
 
 data class Invitacion(

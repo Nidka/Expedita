@@ -26,7 +26,7 @@ export interface EstadoParaGuia {
   /** Acciones registradas por esta persona */
   accionesPropias: number
   claveDefinida: boolean
-  config: { membreteTitulo?: string; gmailUrl?: string; driveUrl?: string; diasInhabiles?: readonly string[] }
+  config: { membreteTitulo?: string; /** Hay avisos del SINOE entrando solos */ sinoe?: boolean; driveUrl?: string; diasInhabiles?: readonly string[] }
   /** Pasos marcados a mano */
   marcados: ReadonlySet<string>
 }
@@ -59,7 +59,7 @@ export function pasosDeLaGuia(s: EstadoParaGuia): PasoGuia[] {
     p('equipo', s.miembros > 1 || s.invitaciones > 0),
     p('plazos', (s.config.diasInhabiles?.length ?? 0) > 0 ? true : null),
     p('membrete', Boolean(s.config.membreteTitulo?.trim())),
-    p('sinoe', Boolean(s.config.gmailUrl), true),
+    p('sinoe', Boolean(s.config.sinoe), true),
     p('recordatorio', null, true),
     p('drive', Boolean(s.config.driveUrl), true),
     p('calendario', null, true),

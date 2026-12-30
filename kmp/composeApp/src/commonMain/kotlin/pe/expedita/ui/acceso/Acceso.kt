@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -40,7 +41,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -131,22 +135,32 @@ private fun Campo(
     visible: Boolean = false,
     error: String? = null,
     teclado: KeyboardType = KeyboardType.Text,
+    /** Recibe el cursor al aparecer. */
+    enfocar: Boolean = false,
+    /** Acción de la tecla Enter; sin ella, Enter pasa al campo siguiente. */
+    alEnviar: (() -> Unit)? = null,
     extra: @Composable (() -> Unit)? = null,
 ) {
     val interaccion = remember { MutableInteractionSource() }
     val enfocado by interaccion.collectIsFocusedAsState()
+    val foco = remember { FocusRequester() }
+    if (enfocar) LaunchedEffect(Unit) { foco.requestFocus() }
     val estilo = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface)
     EtiquetaCampo(etiqueta, modifier.fillMaxWidth(), error = error) {
         CajaCampo(error = error != null, enfocado = enfocado) {
             BasicTextField(
                 valor,
                 alCambiar,
-                Modifier.weight(1f),
+                Modifier.weight(1f).focusRequester(foco),
                 singleLine = true,
                 textStyle = estilo,
                 cursorBrush = SolidColor(ExpeditaTema.colores.sello),
                 visualTransformation = if (clave && !visible) PasswordVisualTransformation() else VisualTransformation.None,
-                keyboardOptions = KeyboardOptions(keyboardType = if (clave) KeyboardType.Password else teclado),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = if (clave) KeyboardType.Password else teclado,
+                    imeAction = if (alEnviar != null) ImeAction.Go else ImeAction.Next,
+                ),
+                keyboardActions = KeyboardActions(onGo = { alEnviar?.invoke() }),
                 interactionSource = interaccion,
                 decorationBox = { interno -> Box(Modifier.heightIn(min = 44.dp), contentAlignment = Alignment.CenterStart) { interno() } },
             )
@@ -156,8 +170,8 @@ private fun Campo(
 }
 
 @Composable
-private fun BotonPrincipal(texto: String, alPulsar: () -> Unit, habilitado: Boolean = true) {
-    BotonPrimario(texto, alPulsar, Modifier.fillMaxWidth(), habilitado = habilitado)
+private fun BotonPrincipal(texto: String, alPulsar: () -> Unit, modifier: Modifier = Modifier, habilitado: Boolean = true) {
+    BotonPrimario(texto, alPulsar, modifier.fillMaxWidth(), habilitado = habilitado)
 }
 
 /** Acceso con correo y contraseña (Acceso.tsx). En modo demo no se muestra: la sesión demo entra directo. */
@@ -218,11 +232,13 @@ fun PantallaAcceso(c: Contenedor, alEntrar: () -> Unit, alVerPrivacidad: () -> U
     }
 
     fun entrar() {
+        if (cargando) return
         if (password.isEmpty()) { error = "Escribe tu contraseña."; return }
         ejecutar { c.auth.iniciarSesion(email.trim(), password); marcarClaveDefinida(); alEntrar() }
     }
 
     fun crear() {
+        if (cargando) return
         if (password.length < 10) { error = "Usa al menos 10 caracteres."; return }
         if (password != repetir) { error = "Las contraseñas no coinciden."; return }
         ejecutar {
@@ -262,8 +278,8 @@ fun PantallaAcceso(c: Contenedor, alEntrar: () -> Unit, alVerPrivacidad: () -> U
 
         when (paso) {
             Paso.CORREO -> {
-                Campo(email, { email = it; error = null }, "Correo electrónico", error = error, teclado = KeyboardType.Email)
-                BotonPrincipal("Continuar", ::continuarCorreo)
+                Campo(email, { email = it; error = null }, "Correo electrónico", error = error, teclado = KeyboardType.Email, enfocar = true, alEnviar = ::continuarCorreo)
+                BotonPrincipal("Continuar", ::continuarCorreo, Modifier.padding(top = 16.dp))
                 Text(
                     "¿No tienes acceso? Pide a quien administra tu estudio que te invite desde Ajustes → Equipo.",
                     Modifier.padding(top = 32.dp),
@@ -282,12 +298,12 @@ fun PantallaAcceso(c: Contenedor, alEntrar: () -> Unit, alVerPrivacidad: () -> U
             }
             Paso.CLAVE -> {
                 correoElegido()
-                Campo(password, { password = it; error = null }, "Contraseña", clave = true, visible = verClave, error = error, extra = {
+                Campo(password, { password = it; error = null }, "Contraseña", clave = true, visible = verClave, error = error, enfocar = true, alEnviar = ::entrar, extra = {
                     IconButton({ verClave = !verClave }) {
                         Icon(if (verClave) Iconos.OjoCerrado else Iconos.Ojo, contentDescription = if (verClave) "Ocultar contraseña" else "Mostrar contraseña")
                     }
                 })
-                BotonPrincipal(if (cargando) "Entrando…" else "Entrar", ::entrar, habilitado = !cargando)
+                BotonPrincipal(if (cargando) "Entrando…" else "Entrar", ::entrar, Modifier.padding(top = 16.dp), habilitado = !cargando)
                 Column(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     BotonTexto(if (cargando) "Enviando…" else "¿Olvidaste tu contraseña?", ::recuperar)
                     BotonTexto("Otras formas de entrar", { error = null; paso = Paso.METODO })
@@ -296,8 +312,8 @@ fun PantallaAcceso(c: Contenedor, alEntrar: () -> Unit, alVerPrivacidad: () -> U
             Paso.CREAR -> {
                 correoElegido()
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Campo(password, { password = it; error = null }, "Crea una contraseña", clave = true)
-                    Campo(repetir, { repetir = it; error = null }, "Repítela", clave = true, error = error)
+                    Campo(password, { password = it; error = null }, "Crea una contraseña", clave = true, enfocar = true)
+                    Campo(repetir, { repetir = it; error = null }, "Repítela", clave = true, error = error, alEnviar = ::crear)
                 }
                 Text("Al menos 10 caracteres. Mejor una frase que puedas recordar.", Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = ExpeditaTema.colores.grafito)
                 BotonPrincipal(if (cargando) "Creando cuenta…" else "Crear cuenta y entrar", ::crear, habilitado = !cargando)
@@ -317,28 +333,31 @@ fun PantallaCrearEstudio(c: Contenedor, email: String, alCrear: () -> Unit, alCa
     var cargando by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    fun crear() {
+        if (cargando) return
+        if (estudio.isBlank() || nombre.isBlank()) { error = "Completa el nombre del estudio y el tuyo."; return }
+        cargando = true
+        error = null
+        scope.launch {
+            try {
+                c.auth.crearEstudio(estudio.trim(), nombre.trim())
+                alCrear()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = e.message
+            } finally {
+                cargando = false
+            }
+        }
+    }
+
     Marco {
         Cabecera("Crea tu estudio", "$email aún no pertenece a ningún estudio. Si eres la primera persona, créalo y serás su administradora.")
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Campo(estudio, { estudio = it }, "Nombre del estudio")
-            Campo(nombre, { nombre = it }, "Tu nombre", error = error)
-            BotonPrincipal(if (cargando) "Creando…" else "Crear estudio", {
-                if (estudio.isBlank() || nombre.isBlank()) { error = "Completa el nombre del estudio y el tuyo."; return@BotonPrincipal }
-                cargando = true
-                error = null
-                scope.launch {
-                    try {
-                        c.auth.crearEstudio(estudio.trim(), nombre.trim())
-                        alCrear()
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        error = e.message
-                    } finally {
-                        cargando = false
-                    }
-                }
-            }, habilitado = !cargando)
+            Campo(estudio, { estudio = it }, "Nombre del estudio", enfocar = true)
+            Campo(nombre, { nombre = it }, "Tu nombre", error = error, alEnviar = ::crear)
+            BotonPrincipal(if (cargando) "Creando…" else "Crear estudio", ::crear, habilitado = !cargando)
         }
         BotonTexto("Usar otra cuenta", alCambiarCuenta, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp))
     }

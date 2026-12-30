@@ -1,0 +1,11 @@
+{
+  "name": "expedita-local",
+  "private": true,
+  "type": "module",
+  "description": "Solo para probar en local: npm run local y npm run probar:local. No se publica.",
+  "dependencies": {
+    "embedded-postgres": "19.0.0-beta.20",
+    "jose": "^6.1.0",
+    "playwright-core": "^1.57.0"
+  }
+}

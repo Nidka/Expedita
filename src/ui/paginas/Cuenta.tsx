@@ -5,17 +5,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { useContenedor, useDatos } from '../contexto'
 import { Campo, EncabezadoPagina } from '../componentes/base'
+import { marcarClaveDefinida } from '../clave-definida'
 import { exito } from '../notificar'
-
-export const CLAVE_DEFINIDA = 'expedita.clave-definida'
-
-export function marcarClaveDefinida() {
-  try {
-    localStorage.setItem(CLAVE_DEFINIDA, '1')
-  } catch {
-    /* sin almacenamiento */
-  }
-}
 
 export function Cuenta() {
   const c = useContenedor()

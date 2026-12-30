@@ -33,8 +33,10 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.material3.CalendarLocale
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DatePickerFormatter
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -70,10 +72,26 @@ import pe.expedita.domain.Id
 import pe.expedita.ui.LocalEstudio
 import pe.expedita.ui.etiquetaExp
 import pe.expedita.ui.fecha
+import pe.expedita.ui.fechaLarga
+import pe.expedita.ui.mes
 import pe.expedita.ui.partes
 import pe.expedita.ui.tema.Iconos
 
 private const val MS_DIA = 86_400_000L
+
+private fun fechaDe(utcMillis: Long): LocalDate = LocalDate.fromEpochDays(utcMillis.floorDiv(MS_DIA))
+
+/**
+ * Textos del calendario. El formato de Material para la web pasa la fecha a la hora local: en Perú (UTC-5)
+ * titulaba «noviembre» sobre los días de diciembre.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+private object FormatoCalendario : DatePickerFormatter {
+    override fun formatMonthYear(monthMillis: Long?, locale: CalendarLocale): String? = monthMillis?.let { mes(fechaDe(it)) }
+
+    override fun formatDate(dateMillis: Long?, locale: CalendarLocale, forContentDescription: Boolean): String? =
+        dateMillis?.let { fechaDe(it) }?.let { if (forContentDescription) "${fechaLarga(it)} de ${it.year}" else fecha(it) }
+}
 
 /**
  * Campo de fecha con selector de calendario (Material 3). Sustituye a los campos de texto AAAA-MM-DD.
@@ -116,7 +134,7 @@ fun CampoFecha(
             initialSelectedDateMillis = valor?.let { it.toEpochDays() * MS_DIA },
             selectableDates = object : SelectableDates {
                 override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                    val f = LocalDate.fromEpochDays(utcTimeMillis.floorDiv(MS_DIA))
+                    val f = fechaDe(utcTimeMillis)
                     return (minimo == null || f >= minimo) && (maximo == null || f <= maximo)
                 }
 
@@ -130,7 +148,7 @@ fun CampoFecha(
                 TextButton(
                     enabled = estado.selectedDateMillis != null,
                     onClick = {
-                        estado.selectedDateMillis?.let { alCambiar(LocalDate.fromEpochDays(it.floorDiv(MS_DIA))) }
+                        estado.selectedDateMillis?.let { alCambiar(fechaDe(it)) }
                         abierto = false
                     },
                 ) { Text("Aceptar") }
@@ -141,7 +159,7 @@ fun CampoFecha(
                     TextButton({ abierto = false }) { Text("Cancelar") }
                 }
             },
-        ) { DatePicker(estado) }
+        ) { DatePicker(estado, dateFormatter = FormatoCalendario) }
     }
 }
 

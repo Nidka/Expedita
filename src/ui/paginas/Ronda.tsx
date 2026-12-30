@@ -2,16 +2,18 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { registrarAccion } from '@/application/casos-uso/acciones'
+import { importarFichaCej, type ResultadoCej } from '@/application/casos-uso/cej'
+import { tituloMovimiento } from '@/domain/cej/leer-ficha'
 import { colaRonda, URL_CEJ, type ItemRonda } from '@/domain/agenda/seguimiento'
 import { parsearNumeroExpediente } from '@/domain/expediente/numero-expediente'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
-import { CheckIcon, CopyIcon, ExternalLinkIcon, PenLineIcon, SkipIcon } from '@/ui/iconos'
+import { CheckIcon, ClipboardCopyIcon, CopyIcon, ExternalLinkIcon, PenLineIcon, SkipIcon } from '@/ui/iconos'
 import { Tecla } from '../atajos'
 import { useContenedor, useDatos } from '../contexto'
 import { BotonEnlace, Codigo, EncabezadoPagina, EstadoVacio, Mono, SelectNativo } from '../componentes/base'
-import { BarraProgreso } from './PrimerosPasos'
+import { BarraProgreso } from '../componentes/BarraProgreso'
 import { fecha, partes, plural } from '../formato'
 
 const CLAVE_RESPONSABLE = 'expedita.responsable'
@@ -57,6 +59,7 @@ export function Ronda() {
   const [resultados, setResultados] = useState<Resultado[]>([])
   const [novedad, setNovedad] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
+  const [leido, setLeido] = useState<ResultadoCej | null>(null)
   const areaNovedad = useRef<HTMLTextAreaElement>(null)
 
   const carpetas = useMemo(
@@ -86,7 +89,30 @@ export function Ronda() {
   const avanzar = (r: Resultado) => {
     setResultados((x) => [...x, r])
     setNovedad(null)
+    setLeido(null)
     setIndice((i) => i + 1)
+  }
+
+  /** Lee la ficha copiada del CEJ y compara con lo guardado. */
+  const leerFicha = async (texto: string) => {
+    if (!exp || guardando || leido) return
+    setGuardando(true)
+    try {
+      setLeido(await importarFichaCej(c, { expediente: exp, texto, responsable: responsable() }))
+    } catch (e) {
+      toast.error((e as Error).message)
+    } finally {
+      setGuardando(false)
+    }
+  }
+  const pegarFicha = async () => {
+    let texto: string
+    try {
+      texto = await navigator.clipboard.readText()
+    } catch {
+      return void toast.error('El navegador no dejó leer lo copiado. Pulsa Ctrl + V en esta página.')
+    }
+    await leerFicha(texto)
   }
 
   const registrar = async (conNovedad: boolean) => {
@@ -116,25 +142,44 @@ export function Ronda() {
   // Atajos de la ronda: S sin novedad, H hubo novedad, → saltar, C copiar número
   const registrarRef = useRef(registrar)
   registrarRef.current = registrar
+  const guardandoRef = useRef(guardando)
+  guardandoRef.current = guardando
+  const leerFichaRef = useRef(leerFicha)
+  leerFichaRef.current = leerFicha
   useEffect(() => {
     if (!exp) return
     const alPulsar = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
       if (e.ctrlKey || e.metaKey || e.altKey || t.closest('input, textarea, select, [contenteditable]')) return
+      if (leido) {
+        if (e.key === 'ArrowRight') (e.preventDefault(), avanzar(leido.nuevos.length && !leido.primeraLectura ? 'novedad' : 'sin-novedad'))
+        return
+      }
+      // Mientras se guarda no se cambia de expediente: el resultado aparecería en otro
+      if (guardandoRef.current) return
       const k = e.key.toLowerCase()
       if (k === 's') (e.preventDefault(), void registrarRef.current(false))
       else if (k === 'h') (e.preventDefault(), setNovedad(''), setTimeout(() => areaNovedad.current?.focus(), 0))
       else if (e.key === 'ArrowRight') (e.preventDefault(), avanzar('saltado'))
       else if (k === 'c') (e.preventDefault(), void copiar(exp.numero, 'Número copiado'))
     }
+    const alPegar = (e: ClipboardEvent) => {
+      if ((e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable]')) return
+      const texto = e.clipboardData?.getData('text/plain')
+      if (texto) (e.preventDefault(), void leerFichaRef.current(texto))
+    }
     window.addEventListener('keydown', alPulsar)
-    return () => window.removeEventListener('keydown', alPulsar)
-  }, [exp])
+    window.addEventListener('paste', alPegar)
+    return () => {
+      window.removeEventListener('keydown', alPulsar)
+      window.removeEventListener('paste', alPegar)
+    }
+  }, [exp, leido])
 
   const encabezado = (
     <EncabezadoPagina
       titulo="Ronda de revisión en el CEJ"
-      descripcion="Un expediente a la vez: abre el CEJ, revisa y deja constancia con un clic. Las revisiones quedan en el historial de cada expediente."
+      descripcion="Un expediente a la vez: abre el CEJ, copia la ficha y pégala aquí. Expedita la compara con la última revisión y te avisa de lo nuevo. Las revisiones quedan en el historial de cada expediente."
     />
   )
 
@@ -222,7 +267,7 @@ export function Ronda() {
             <span className="font-medium tabular">
               {indice + 1} de {cola.length}
             </span>
-            <button type="button" className="text-muted-foreground hover:text-foreground hover:underline" onClick={() => setIndice(cola.length)}>
+            <button type="button" className="text-muted-foreground hover:text-foreground hover:underline" disabled={guardando} onClick={() => setIndice(cola.length)}>
               Terminar aquí
             </button>
           </div>
@@ -276,6 +321,50 @@ export function Ronda() {
             )}
           </div>
 
+          {!leido && novedad === null && (
+            <div className="grid justify-items-start gap-2">
+              <Button onClick={() => void pegarFicha()} disabled={guardando}>
+                <ClipboardCopyIcon aria-hidden /> {guardando ? 'Leyendo…' : 'Pegar ficha del CEJ'}
+              </Button>
+              <p className="text-xs text-muted-foreground">
+                En el detalle del expediente pulsa <Tecla>Ctrl</Tecla> <Tecla>A</Tecla> y <Tecla>Ctrl</Tecla> <Tecla>C</Tecla>; vuelve aquí y pulsa <Tecla>Ctrl</Tecla>{' '}
+                <Tecla>V</Tecla>. Si no puedes copiarla, registra el resultado a mano.
+              </p>
+            </div>
+          )}
+
+          {leido && (
+            <div className="grid animate-entrar gap-3" role="status">
+              <p className="font-semibold">
+                {leido.primeraLectura
+                  ? `Primera lectura: ${plural(leido.total, 'actuación guardada', 'actuaciones guardadas')}`
+                  : leido.nuevos.length
+                    ? plural(leido.nuevos.length, 'actuación nueva', 'actuaciones nuevas')
+                    : 'Sin novedad'}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {leido.primeraLectura
+                  ? 'Desde la próxima revisión te avisaremos solo de lo nuevo.'
+                  : leido.avisos
+                    ? 'Los actos del juzgado ya están en Notificaciones. Define su plazo cuando llegue la notificación.'
+                    : 'La revisión quedó en el historial.'}
+              </p>
+              {leido.masPaginas && <p className="text-sm text-warning-foreground">El CEJ reparte este expediente en varias páginas y se leyó solo la que copiaste. Comprueba que era la que tiene lo más reciente.</p>}
+              {!leido.primeraLectura && leido.nuevos.length > 0 && (
+                <ul className="grid max-h-72 gap-3 overflow-y-auto">
+                  {leido.nuevos.map((m) => (
+                    <li key={m.id} className="text-sm">
+                      <p className="font-medium">
+                        {fecha(m.fecha)} · {tituloMovimiento(m)}
+                      </p>
+                      {m.sumilla && <p className="text-muted-foreground">{m.sumilla}</p>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
           {novedad !== null && (
             <div className="grid animate-entrar gap-2">
               <label htmlFor="novedad" className="text-[0.8125rem] font-medium">
@@ -300,12 +389,14 @@ export function Ronda() {
           )}
 
           <div className={cn('flex flex-wrap gap-2 border-t border-separator pt-5')}>
-            {novedad === null ? (
+            {leido ? (
+              <Button onClick={() => avanzar(leido.nuevos.length && !leido.primeraLectura ? 'novedad' : 'sin-novedad')}>Siguiente expediente</Button>
+            ) : novedad === null ? (
               <>
-                <Button onClick={() => void registrar(false)} disabled={guardando}>
+                <Button variant="outline" onClick={() => void registrar(false)} disabled={guardando}>
                   <CheckIcon aria-hidden /> Sin novedad
                 </Button>
-                <Button variant="outline" onClick={() => (setNovedad(''), setTimeout(() => areaNovedad.current?.focus(), 0))}>
+                <Button variant="outline" disabled={guardando} onClick={() => (setNovedad(''), setTimeout(() => areaNovedad.current?.focus(), 0))}>
                   <PenLineIcon aria-hidden /> Hubo novedad
                 </Button>
               </>
@@ -319,9 +410,11 @@ export function Ronda() {
                 </BotonEnlace>
               </>
             )}
-            <Button variant="ghost" className="ml-auto" onClick={() => avanzar('saltado')}>
-              Saltar <SkipIcon aria-hidden />
-            </Button>
+            {!leido && (
+              <Button variant="ghost" className="ml-auto" disabled={guardando} onClick={() => avanzar('saltado')}>
+                Saltar <SkipIcon aria-hidden />
+              </Button>
+            )}
           </div>
         </section>
       </div>

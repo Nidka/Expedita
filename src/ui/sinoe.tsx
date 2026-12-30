@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { toast } from 'sonner'
 import { importarAvisosSinoe, type ResultadoSinoe } from '@/application/casos-uso/sinoe'
@@ -83,6 +83,9 @@ export function ProveedorSinoe({ children }: { children: ReactNode }) {
     }
   }, [configurado, cargando, revisar])
 
-
-  return <Ctx.Provider value={{ configurado, revisando, ultima, ultimoResultado, error, revisar }}>{children}</Ctx.Provider>
+  const valor = useMemo(
+    () => ({ configurado, revisando, ultima, ultimoResultado, error, revisar }),
+    [configurado, revisando, ultima, ultimoResultado, error, revisar],
+  )
+  return <Ctx.Provider value={valor}>{children}</Ctx.Provider>
 }

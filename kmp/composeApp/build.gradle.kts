@@ -11,22 +11,28 @@ val hasAndroidSdk = gradle.extra["hasAndroidSdk"] as Boolean
 if (hasAndroidSdk) apply(plugin = "com.android.library")
 
 // ---------- BuildConfig: conexión a Supabase en tiempo de compilación ----------
-// Orden de búsqueda: variable de entorno, propiedad de Gradle (-P / gradle.properties) y kmp/local.properties.
-// Si faltan, la app arranca en modo demo (datos ficticios en memoria).
+// Orden de búsqueda: variable de entorno, propiedad de Gradle (-P / gradle.properties), kmp/local.properties
+// y ../servicios.json (la conexión publicada, compartida con la web React).
+// Con EXPEDITA_DEMO=si la app arranca en modo demo (datos ficticios en memoria).
 val localProps = Properties().also { p ->
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(p::load)
 }
 
-fun configuracion(nombre: String): String =
-    (System.getenv(nombre) ?: providers.gradleProperty(nombre).orNull ?: localProps.getProperty(nombre) ?: "").trim()
+val servicios: Map<*, *> = rootProject.file("../servicios.json").takeIf { it.exists() }
+    ?.let { groovy.json.JsonSlurper().parse(it) as Map<*, *> } ?: emptyMap<String, String>()
+
+fun configuracion(nombre: String, publicada: String? = null): String =
+    (System.getenv(nombre) ?: providers.gradleProperty(nombre).orNull ?: localProps.getProperty(nombre) ?: publicada?.let { servicios[it] as? String } ?: "").trim()
+
+val demo = configuracion("EXPEDITA_DEMO") == "si"
 
 fun literal(s: String): String = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\\$") + "\""
 
 val generarBuildConfig = tasks.register("generarBuildConfig") {
     val salida = layout.buildDirectory.dir("generated/buildconfig")
-    val url = configuracion("EXPEDITA_SUPABASE_URL")
-    val clave = configuracion("EXPEDITA_SUPABASE_ANON_KEY")
-    val urlPublica = configuracion("EXPEDITA_URL_PUBLICA").trimEnd('/')
+    val url = if (demo) "" else configuracion("EXPEDITA_SUPABASE_URL", "supabaseUrl")
+    val clave = if (demo) "" else configuracion("EXPEDITA_SUPABASE_ANON_KEY", "supabaseAnonKey")
+    val urlPublica = configuracion("EXPEDITA_URL_PUBLICA", "webKmp").trimEnd('/')
     inputs.property("url", url)
     inputs.property("clave", clave)
     inputs.property("urlPublica", urlPublica)
@@ -121,4 +127,11 @@ tasks.register<Sync>("prepararDespliegueWeb") {
     from(layout.buildDirectory.dir("dist/wasmJs/productionExecutable"))
     exclude("**/*.map")
     into(layout.buildDirectory.dir("despliegue-web"))
+    // El navegador solo descubre los .wasm tras bajar y ejecutar expedita.js: anunciarlos en el HTML los baja en paralelo.
+    doLast {
+        val indice = destinationDir.resolve("index.html")
+        val precargas = destinationDir.listFiles { f -> f.extension == "wasm" }!!.sorted()
+            .joinToString("") { "    <link rel=\"preload\" href=\"/${it.name}\" as=\"fetch\" type=\"application/wasm\" crossorigin>\n" }
+        indice.writeText(indice.readText().replaceFirst("</head>", precargas + "</head>"))
+    }
 }

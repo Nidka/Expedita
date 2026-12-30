@@ -3,13 +3,16 @@ package pe.expedita.infrastructure.supabase
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.providers.builtin.OTP
+import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -34,7 +37,7 @@ internal class AuthSupabase(private val sb: ClienteSupabase) : AuthPort {
 
     private suspend fun usuarioActual() = try {
         auth.awaitInitialization()
-        if (auth.currentSessionOrNull() == null) null else auth.retrieveUserForCurrentSession(updateSession = true)
+        if (auth.currentSessionOrNull() == null) null else auth.retrieveUserForCurrentSession(updateSession = false)
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
@@ -147,6 +150,16 @@ internal class AuthSupabase(private val sb: ClienteSupabase) : AuthPort {
         sesion = null
     }
 
-    /** Emite cada vez que cambia el estado de autenticación (sin contar el estado inicial). */
-    override fun alCambiar(): Flow<Unit> = auth.sessionStatus.drop(1).map { }
+    override fun alCambiar(): Flow<Unit> = auth.sessionStatus.cambiosDePersona()
 }
+
+/**
+ * Emite solo cuando entra, sale o cambia la persona, sin contar el estado inicial. Renovar el token o los datos
+ * de la misma persona no cuenta: quien escucha vuelve a comprobar la sesión y se formaría un bucle de peticiones.
+ */
+internal fun Flow<SessionStatus>.cambiosDePersona(): Flow<Unit> =
+    filter { it is SessionStatus.Authenticated || it is SessionStatus.NotAuthenticated }
+        .map { if (it is SessionStatus.Authenticated) it.session.user?.id ?: "sin datos" else null }
+        .distinctUntilChanged()
+        .drop(1)
+        .map { }

@@ -10,17 +10,19 @@ import type {
   ExpedienteRepo,
   Invitacion,
   JuzgadoRepo,
+  MovimientosCejRepo,
   Nuevo,
   Repositorio,
   Sesion,
   VisitaRepo,
 } from '@/application/ports'
 import type { Contenedor } from '@/application/contenedor'
-import type { Accion, Audiencia, ConfigOrg, Expediente, Id, Juzgado, Miembro, Notificacion, Visita, VisitaItem } from '@/domain/entidades'
+import type { Accion, Audiencia, ConfigOrg, Expediente, Id, Juzgado, Miembro, MovimientoCej, Notificacion, Visita, VisitaItem } from '@/domain/entidades'
 import { construirAvance, enlaceVigente, generarToken, type AvanceCliente, type EnlaceCliente } from '@/domain/avance/avance'
 import type { ModeloEscrito } from '@/domain/escritos/plantilla'
-import { generadorWord } from '../word/docx'
+import { generadorWord } from '../word/generador'
 import { FERIADOS_NACIONALES } from '@/domain/plazos/feriados'
+import type { MovimientoLeido } from '@/domain/cej/leer-ficha'
 import { hoyEnLima, type FechaISO } from '@/domain/shared/fecha'
 import { driveDemo } from './drive-demo'
 import { gmailDemo } from './gmail-demo'
@@ -164,6 +166,23 @@ class VisitasMemoria extends RepoMemoria<VisitaFila> implements VisitaRepo {
   }
 }
 
+class MovimientosCejMemoria implements MovimientosCejRepo {
+  private filas: MovimientoCej[]
+  constructor(private readonly almacen: Almacen) {
+    this.filas = almacen.leer('movimientos_cej', [])
+  }
+  async delExpediente(expedienteId: Id) {
+    return structuredClone(this.filas.filter((m) => m.expedienteId === expedienteId))
+  }
+  async guardar(expedienteId: Id, movimientos: MovimientoLeido[]) {
+    const conocidas = new Set(this.filas.filter((m) => m.expedienteId === expedienteId).map((m) => m.huella))
+    const nuevas = movimientos.filter((m) => !conocidas.has(m.huella)).map((m) => ({ ...m, id: uid(), orgId: ORG, expedienteId, creadoEn: ahora() }))
+    this.filas.push(...nuevas)
+    this.almacen.escribir('movimientos_cej', this.filas)
+    return structuredClone(nuevas)
+  }
+}
+
 class JuzgadosMemoria implements JuzgadoRepo {
   private filas: Juzgado[]
   constructor(private readonly almacen: Almacen) {
@@ -195,6 +214,9 @@ class ConfigMemoria implements ConfigRepo {
   }
   async datosIntegracion() {
     return { supabaseUrl: 'https://demo.supabase.co', clavePublica: 'demo', claveEstudio: 'demo' }
+  }
+  async ultimaRevisionSinoe() {
+    return undefined
   }
   async feriados() {
     return [...FERIADOS_NACIONALES]
@@ -309,6 +331,7 @@ export function contenedorMemoria(opciones: { persistir?: boolean; semilla?: (c:
     acciones: new AccionesMemoria('acciones', almacen),
     notificaciones: new RepoMemoria<Notificacion>('notificaciones', almacen),
     audiencias: new RepoMemoria<Audiencia>('audiencias', almacen),
+    movimientosCej: new MovimientosCejMemoria(almacen),
     visitas: new VisitasMemoria('visitas', almacen),
     juzgados: new JuzgadosMemoria(almacen),
     config: new ConfigMemoria(almacen),

@@ -7,6 +7,8 @@ Asistente de procuración judicial para estudios de abogados en Perú (Poder Jud
 ```bash
 npm install
 npm run dev        # http://localhost:5173
+npm run local      # la app completa en esta PC, con base de datos (ver docs/despliegue.md)
+npm run estado     # cómo están los servicios publicados
 npm test           # pruebas del dominio (cómputo de plazos, números de expediente)
 ```
 
@@ -31,5 +33,5 @@ Más detalle en [docs/arquitectura.md](docs/arquitectura.md).
 ## Principios
 
 - La IA propone; un abogado confirma. Los plazos los calcula el código, no la IA.
-- No se guardan credenciales del SINOE ni del Poder Judicial, y no se automatizan captchas.
+- No se guardan credenciales del SINOE ni del Poder Judicial, y no se automatizan captchas ni la validación de identidad del CEJ: la persona consulta y Expedita compara la ficha que pega en **Ronda CEJ**.
 - Los datos de cada estudio están aislados por fila (RLS).

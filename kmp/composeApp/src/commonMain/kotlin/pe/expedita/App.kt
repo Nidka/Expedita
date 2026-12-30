@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -20,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import pe.expedita.infrastructure.crearContenedor
 import pe.expedita.infrastructure.supabase.ConfigExpedita
 import pe.expedita.ui.EstadoSesion
@@ -120,7 +122,41 @@ private fun Raiz(s: SesionApp) {
         EstadoSesion.Cargando -> Cargando()
         EstadoSesion.Anonimo -> PantallaAcceso(s.c, alEntrar = s::comprobar, alVerPrivacidad = { publica = RutaPublica.Privacidad })
         is EstadoSesion.SinEstudio -> PantallaCrearEstudio(s.c, e.email, alCrear = s::comprobar, alCambiarCuenta = s::cerrarSesion)
-        is EstadoSesion.Dentro -> Shell(e.estudio)
+        is EstadoSesion.Dentro -> {
+            val sinDatos by e.estudio.sinDatos.collectAsState()
+            if (sinDatos) SinDatos(e.estudio) else Shell(e.estudio)
+        }
+    }
+}
+
+/** Falló la primera carga: se dice con claridad en vez de mostrar el estudio vacío (SinDatos.tsx). */
+@Composable
+private fun SinDatos(estudio: pe.expedita.ui.EstudioEnVivo) {
+    val alcance = rememberCoroutineScope()
+    var probando by remember { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("No pudimos cargar tus datos", style = MaterialTheme.typography.headlineMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(
+            "Puede ser tu conexión o el servidor. Tus datos no se han borrado. Mientras tanto, revisa tus plazos por otro medio.",
+            Modifier.widthIn(max = 420.dp),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        pe.expedita.ui.componentes.BotonPrimario(if (probando) "Reintentando…" else "Reintentar", {
+            probando = true
+            alcance.launch {
+                try {
+                    estudio.recargar(null)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    probando = false
+                }
+            }
+        }, habilitado = !probando)
     }
 }
 

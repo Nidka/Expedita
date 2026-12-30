@@ -19,7 +19,7 @@ Decisión del 5 de noviembre de 2026. Reemplaza al prototipo en claude.ai (`prot
 | Tareas programadas | `pg_cron` en Supabase | Incluido | Recordatorio diario y alertas. |
 | IA | API de Claude (Anthropic) | **De pago por uso** (se estima de 1 a 5 USD al mes para 4 usuarios) | Es lo único que no es gratis. Haiku para extraer datos y Sonnet para redactar. |
 | Correo de avisos | Resend | 3,000 correos al mes | Recordatorio diario. |
-| Gmail → SINOE | **Google Apps Script** en la cuenta del estudio | Gratis | Lee los avisos del SINOE y los envía al webhook. No guarda credenciales. Reemplaza a Make/n8n. |
+| Gmail → SINOE | **Google Apps Script** en la cuenta del estudio | Gratis | Cada 5 minutos lee los avisos del SINOE y los registra con `registrar_avisos_sinoe`. No guarda credenciales. Reemplaza a Make/n8n. |
 | WhatsApp | WhatsApp Business Cloud API (Meta) → Edge Function | Gratis para responder dentro de 24 h | Webhook directo, sin Make ni Google Sheets. |
 | Google Calendar | URL de suscripción iCal por usuario | Gratis | Los plazos aparecen solos en el calendario, sin OAuth. |
 | Respaldos | GitHub Actions: `pg_dump` cada noche a un repositorio privado | Gratis | El plan gratuito de Supabase no incluye respaldos descargables. |

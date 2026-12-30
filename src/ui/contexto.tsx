@@ -5,6 +5,7 @@ import type { Sesion } from '@/application/ports'
 import type { Accion, Audiencia, ConfigOrg, Expediente, Juzgado, Notificacion, Visita } from '@/domain/entidades'
 import { CalendarioHabil } from '@/domain/plazos/calendario-habil'
 import type { Feriado } from '@/domain/plazos/feriados'
+import { SinDatos } from './SinDatos'
 
 const ContenedorCtx = createContext<Contenedor | null>(null)
 
@@ -69,6 +70,8 @@ export function ProveedorDatos({ sesion, children }: { sesion: Sesion; children:
   const c = useContenedor()
   const [tablas, setTablas] = useState<Tablas>(VACIO)
   const [cargando, setCargando] = useState(true)
+  // Sin la primera carga no se muestra la app: vacía parecería que no hay nada por vencer
+  const [sinDatos, setSinDatos] = useState(false)
   const pendientes = useRef(new Set<string>())
   const temporizador = useRef<number | undefined>(undefined)
 
@@ -77,12 +80,15 @@ export function ProveedorDatos({ sesion, children }: { sesion: Sesion; children:
       const claves = tabla ? [tabla] : Object.keys(CARGADORES).filter((k) => k !== 'visita_items')
       const partes = await Promise.all(claves.map((k) => (CARGADORES[k] ?? CARGADORES.config)(c)))
       setTablas((t) => Object.assign({ ...t }, ...partes))
+      if (!tabla) setSinDatos(false)
     },
     [c],
   )
 
   useEffect(() => {
-    recargar().finally(() => setCargando(false))
+    recargar()
+      .catch(() => setSinDatos(true))
+      .finally(() => setCargando(false))
     // Cambios propios (al instante) y de otros usuarios (Realtime): se agrupan para no recargar en ráfaga.
     const quitar = c.cambios.suscribir(Object.keys(CARGADORES), (tabla) => {
       pendientes.current.add(tabla === 'config_org' ? 'config' : tabla)
@@ -124,6 +130,7 @@ export function ProveedorDatos({ sesion, children }: { sesion: Sesion; children:
     }
   }, [tablas, cargando, sesion, c, recargar])
 
+  if (sinDatos) return <SinDatos reintentar={() => recargar()} />
   return <DatosCtx.Provider value={valor}>{children}</DatosCtx.Provider>
 }
 

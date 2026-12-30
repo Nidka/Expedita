@@ -46,6 +46,7 @@ suspend fun crearContenedor(
             acciones = AccionesSupabase(sb, org),
             notificaciones = notificacionesSupabase(sb, org),
             audiencias = audienciasSupabase(sb, org),
+            movimientosCej = MovimientosCejSupabase(sb, org),
             visitas = VisitasSupabase(sb, org),
             juzgados = JuzgadosSupabase(sb, org),
             config = ConfigSupabase(sb, org),

@@ -1,5 +1,6 @@
-import type { Accion, ConfigOrg, Expediente, Id, Juzgado, Miembro, Notificacion, Rol, Visita, VisitaItem, Audiencia } from '@/domain/entidades'
+import type { Accion, ConfigOrg, Expediente, Id, Juzgado, Miembro, MovimientoCej, Notificacion, Rol, Visita, VisitaItem, Audiencia } from '@/domain/entidades'
 import { generarToken, type AvanceCliente, type EnlaceCliente } from '@/domain/avance/avance'
+import type { MovimientoLeido } from '@/domain/cej/leer-ficha'
 import type { FechaISO } from '@/domain/shared/fecha'
 import type { ModeloEscrito } from '@/domain/escritos/plantilla'
 import { FERIADOS_NACIONALES, unirFeriados, type Feriado } from '@/domain/plazos/feriados'
@@ -13,6 +14,7 @@ import type {
   EquipoRepo,
   EnlacesClienteRepo,
   ModeloRepo,
+  MovimientosCejRepo,
   Invitacion,
   RegistroAuditoria,
   ExpedienteRepo,
@@ -49,6 +51,8 @@ class RepoSupabase<T extends { id: Id }> implements Repositorio<T> {
         .select('*')
         .eq('org_id', this.org())
         .order(this.orden.columna, { ascending: this.orden.asc })
+        // Desempate: sin él, filas con la misma fecha pueden repetirse o faltar entre páginas
+        .order('id')
         .range(desde, desde + 999)
       const lote = lanzarSiError(r) as Record<string, unknown>[]
       filas.push(...lote)
@@ -130,6 +134,44 @@ export const modelosSupabase = (org: OrgActual): ModeloRepo =>
 export const audienciasSupabase = (org: OrgActual): AudienciaRepo =>
   new RepoSupabase<Audiencia>('audiencias', org, { columna: 'fecha', asc: true })
 
+export class MovimientosCejSupabase implements MovimientosCejRepo {
+  constructor(private readonly org: OrgActual) {}
+  async delExpediente(expedienteId: Id): Promise<MovimientoCej[]> {
+    const filas: Record<string, unknown>[] = []
+    for (let desde = 0; ; desde += 1000) {
+      const r = await supabase()
+        .from('movimientos_cej')
+        .select('*')
+        .eq('expediente_id', expedienteId)
+        .order('fecha', { ascending: false })
+        .order('id')
+        .range(desde, desde + 999)
+      const lote = lanzarSiError(r) as Record<string, unknown>[]
+      filas.push(...lote)
+      if (lote.length < 1000) break
+    }
+    return filas.map((f) => deFila<MovimientoCej>(f))
+  }
+  async guardar(expedienteId: Id, movimientos: MovimientoLeido[]): Promise<MovimientoCej[]> {
+    // Todas las filas llevan las mismas columnas: PostgREST lo exige al insertar en lote
+    const filas = movimientos.map((m) => ({
+      org_id: this.org(),
+      expediente_id: expedienteId,
+      huella: m.huella,
+      tipo: m.tipo,
+      fecha: m.fecha,
+      acto: m.acto ?? null,
+      resolucion: m.resolucion ?? null,
+      sumilla: m.sumilla ?? null,
+    }))
+    const r = await supabase()
+      .from('movimientos_cej')
+      .upsert(filas, { onConflict: 'org_id,expediente_id,huella', ignoreDuplicates: true })
+      .select()
+    return (lanzarSiError(r) as Record<string, unknown>[]).map((f) => deFila<MovimientoCej>(f))
+  }
+}
+
 type VisitaSinItems = Omit<Visita, 'items'> & { items?: VisitaItem[] }
 
 export class VisitasSupabase extends RepoSupabase<VisitaSinItems> implements VisitaRepo {
@@ -137,8 +179,19 @@ export class VisitasSupabase extends RepoSupabase<VisitaSinItems> implements Vis
     super('visitas', org, { columna: 'fecha', asc: false })
   }
   async listarConItems(): Promise<Visita[]> {
-    const r = await this.q().select('*, visita_items(*)').eq('org_id', this.org()).order('fecha', { ascending: false })
-    return (lanzarSiError(r) as Record<string, unknown>[]).map((f) => {
+    const filas: Record<string, unknown>[] = []
+    for (let desde = 0; ; desde += 1000) {
+      const r = await this.q()
+        .select('*, visita_items(*)')
+        .eq('org_id', this.org())
+        .order('fecha', { ascending: false })
+        .order('id')
+        .range(desde, desde + 999)
+      const lote = lanzarSiError(r) as Record<string, unknown>[]
+      filas.push(...lote)
+      if (lote.length < 1000) break
+    }
+    return filas.map((f) => {
       const { visita_items, ...resto } = f as { visita_items: Record<string, unknown>[] }
       return { ...deFila<Omit<Visita, 'items'>>(resto), items: visita_items.map((i) => deFila<VisitaItem>(i)) }
     })
@@ -191,6 +244,10 @@ export class ConfigSupabase implements ConfigRepo {
       clavePublica: import.meta.env.VITE_SUPABASE_ANON_KEY as string,
       claveEstudio: lanzarSiError(r) as string,
     }
+  }
+  async ultimaRevisionSinoe(): Promise<string | undefined> {
+    const r = await supabase().from('sinoe_revisiones').select('revisado_en').eq('org_id', this.org())
+    return (lanzarSiError(r) as { revisado_en: string }[])[0]?.revisado_en
   }
   async feriados(): Promise<Feriado[]> {
     // Los calculados cubren todos los años; la tabla suma los extraordinarios que declare el Gobierno

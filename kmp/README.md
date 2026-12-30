@@ -48,14 +48,17 @@ La web lee la conexión en tiempo de compilación: la tarea `generarBuildConfig`
 
 1. variables de entorno `EXPEDITA_SUPABASE_URL` y `EXPEDITA_SUPABASE_ANON_KEY`;
 2. propiedades de Gradle (`-PEXPEDITA_SUPABASE_URL=...` o `~/.gradle/gradle.properties`);
-3. `kmp/local.properties` (no se versiona), por ejemplo:
+3. `kmp/local.properties` (no se versiona);
+4. `../servicios.json`, la conexión publicada que comparte con la web React.
+
+Para usar otra base, por ejemplo en `kmp/local.properties`:
 
 ```
 EXPEDITA_SUPABASE_URL=https://xxxx.supabase.co
 EXPEDITA_SUPABASE_ANON_KEY=eyJ...
 ```
 
-Si alguna está vacía, la app arranca en modo demo (datos ficticios en memoria, guardados en localStorage). La clave anónima es pública por diseño (la protege RLS), pero queda dentro del JavaScript compilado: no uses la `service_role`. En web, `urlRedireccion` (enlaces de correo) se toma de `window.location.origin`.
+Con `EXPEDITA_DEMO=si` la app arranca en modo demo (datos ficticios en memoria, guardados en localStorage). La clave anónima es pública por diseño (la protege RLS), pero queda dentro del JavaScript compilado: no uses la `service_role`. En web, `urlRedireccion` (enlaces de correo) se toma de `window.location.origin`.
 ## Interfaz (fase 2)
 
 Todas las pantallas de la web ya existen en Compose, enlazadas en `Shell.kt` con rutas tipadas (`Rutas.kt`) y el mismo orden, grupos (Día a día, Casos, Estudio) y roles que `navegacion.ts`:
@@ -66,6 +69,19 @@ Todas las pantallas de la web ya existen en Compose, enlazadas en `Shell.kt` con
 - `navegarARuta(path)` (Shell, expuesta como `LocalNavegar`) traduce las direcciones de la web que usan las pantallas («/ajustes?pestana=sinoe», «/ayuda#plazos», «/escritos?exp=…») a rutas tipadas con `rutaDesdePath`.
 - Rutas públicas (fuera del Shell, antes del inicio de sesión): `/avance/<token>` (vista del cliente) y `/privacidad`. En web se leen de `location.pathname` (o de un hash `#/…`) al arrancar, así que un enlace compartido abre el avance sin cuenta; el hosting debe servir `index.html` para cualquier ruta. En Android/iOS solo se llega por navegación interna (privacidad desde el acceso y desde «Más»).
 - `ui/plataforma`: `guardarArchivo(nombre, mime, bytes): Boolean` (descarga con Blob en web), `origenApp()`, `seleccionarArchivo` y `rutaInicial()`.
+
+### Lectura del CEJ
+
+El CEJ tiene captcha y una barrera contra robots, así que la app no lo consulta por su cuenta. En Ronda CEJ la persona abre el expediente, copia la página (Ctrl+A, Ctrl+C) y la pega:
+
+- `domain/cej/LeerFicha.kt` extrae la cabecera y las actuaciones, y da a cada una una huella estable. **La huella debe ser idéntica a la de `src/domain/cej/leer-ficha.ts`** (ambas apps comparten la base); `CejTest` lo comprueba con valores fijos.
+- `application/casosuso/Cej.kt` compara con `movimientos_cej`. La primera lectura es el punto de partida; después, cada acto nuevo del juzgado crea un aviso en Notificaciones, sin plazo.
+- Esos avisos se guardan con `origen = manual` y `origen_ref = cej:…`: un valor nuevo en `origen` haría fallar a las apps ya instaladas. `recibido` es el día en que se vio; al definir el plazo se pide la fecha real de notificación.
+- Requiere la migración `20261230000000_movimientos_cej.sql`.
+
+### Carga de datos
+
+`ui/Estado.kt` recarga por tablas con `ColaRecargas`: agrupa los avisos de Realtime, no cancela lo que ya está en curso y nunca lee la misma tabla dos veces a la vez. Al volver a la app se refresca todo.
 
 ### Solo web por ahora
 
@@ -104,9 +120,9 @@ Proyecto Xcode generado con XcodeGen (`iosApp/project.yml`). En un Mac: `brew in
 
 La salida web es estática (HTML + JS + `.wasm`). Opciones:
 
-1. Construir: `./gradlew :composeApp:prepararDespliegueWeb` deja una carpeta lista en `composeApp/build/despliegue-web` (producción, sin mapas de código; incluye `_headers`, `_redirects`, `manifest.webmanifest` e iconos copiados de `public/`). Para conectar con Supabase real, define `EXPEDITA_SUPABASE_URL` y `EXPEDITA_SUPABASE_ANON_KEY` antes de compilar (ver «Configuración de Supabase»); sin ellas la web queda en modo demo.
+1. Construir: `./gradlew :composeApp:prepararDespliegueWeb` deja una carpeta lista en `composeApp/build/despliegue-web` (producción, sin mapas de código; incluye `_headers`, `_redirects`, `manifest.webmanifest` e iconos copiados de `public/`). Se conecta a la base de `servicios.json`. `npm run desplegar -- --kmp` (en la raíz) lo hace todo.
 2. **Cloudflare Pages** (sin Worker): `npx wrangler pages deploy kmp/composeApp/build/despliegue-web --project-name expedita-kmp` o subir la carpeta desde el panel. `_redirects` (`/* /index.html 200`) hace que `/avance/<token>` y `/cuenta?recuperar=1` abran la app; `_headers` fija `Content-Type: application/wasm` y la CSP (`script-src 'self' 'wasm-unsafe-eval'`, Supabase y Google Apps Script en `connect-src`). Limitación: sin Worker no existe `/calendario/<clave>.ics`.
 3. **Cloudflare Workers** (como la web React, con el calendario .ics): `npx wrangler deploy --config kmp/wrangler.jsonc` desde la raíz del repositorio; reutiliza `worker/index.ts` y sirve la carpeta anterior con SPA fallback.
 4. En Supabase → Authentication → URL Configuration, añade el dominio nuevo a *Redirect URLs* (incluye `https://<dominio>/cuenta?recuperar=1`) para que los enlaces de correo vuelvan a la web KMP.
 
-El flujo `.github/workflows/kmp-web.yml` compila la web en cada push a `kmp` (y a mano) y sube la carpeta desplegable como artefacto `expedita-web-kmp`; no despliega ni usa secretos (acepta las variables públicas `EXPEDITA_SUPABASE_URL` y `EXPEDITA_SUPABASE_ANON_KEY` del repositorio).
+El flujo `.github/workflows/kmp-web.yml` compila la web en cada push a `kmp` (y a mano) y sube la carpeta desplegable como artefacto `expedita-web-kmp`; no despliega ni usa secretos.

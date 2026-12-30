@@ -115,6 +115,25 @@ export interface Notificacion {
   creadoEn: string
 }
 
+/** Referencia de los avisos detectados al leer la ficha del CEJ */
+export const PREFIJO_CEJ = 'cej:'
+/** Aviso visto en el CEJ: `recibido` es el día en que se vio, NO la fecha de notificación. */
+export const esAvisoCej = (n: Pick<Notificacion, 'origenRef'>) => Boolean(n.origenRef?.startsWith(PREFIJO_CEJ))
+
+/** Actuación del expediente leída de la ficha del CEJ */
+export interface MovimientoCej {
+  id: Id
+  orgId: Id
+  expedienteId: Id
+  huella: string
+  tipo: 'resolucion' | 'ingreso'
+  fecha: FechaISO
+  acto?: string
+  resolucion?: string
+  sumilla?: string
+  creadoEn: string
+}
+
 export const TIPOS_AUDIENCIA = [
   'Conciliación',
   'Juzgamiento',

@@ -62,6 +62,7 @@ import pe.expedita.ui.plataforma.seleccionarArchivo
 import pe.expedita.ui.plataforma.seleccionarArchivoDisponible
 import pe.expedita.domain.EstadoNotificacion
 import pe.expedita.domain.Notificacion
+import pe.expedita.domain.esAvisoCej
 import pe.expedita.domain.agenda.Severidad
 import pe.expedita.domain.expediente.parsearNumeroExpediente
 import pe.expedita.domain.notificaciones.extraerDeCorreo
@@ -259,6 +260,11 @@ fun PantallaBandeja(abrirNueva: Boolean, alAbrir: (String) -> Unit, alRegistrar:
     definiendo?.let { DefinirPlazo(it, alCerrar = { definiendo = null }) }
 }
 
+/** Lo visto en el CEJ no está notificado hasta que se indique la fecha (al definir el plazo). */
+private fun textoRecibida(n: Notificacion): String =
+    if (n.esAvisoCej && n.vencimiento == null) "vista en el CEJ el ${fecha(n.recibido)}"
+    else "notificada ${fecha(n.recibido)}${if (n.casilla) " por casilla" else ""}"
+
 @Composable
 private fun estadoNotif(n: Notificacion, d: pe.expedita.ui.Datos, estado: EstadoNotificacion): Pair<TipoPlazo, String> {
     val restantes = n.vencimiento?.let { d.calendario.habilesEntre(d.hoy, it) }
@@ -292,7 +298,7 @@ private fun DetalleNotificacion(
         Text(n.asunto, style = MaterialTheme.typography.headlineSmall)
         Mono(if (exp != null) etiquetaExp(exp) else n.numero, color = x.grafito)
         Text(
-            "Notificada ${fecha(n.recibido)}${if (n.casilla) " por casilla" else ""}" + (n.vencimiento?.let { " · vence ${fecha(it)}" } ?: ""),
+            textoRecibida(n).replaceFirstChar { it.uppercase() } + (n.vencimiento?.let { " · vence ${fecha(it)}" } ?: ""),
             style = MaterialTheme.typography.bodyMedium,
             color = x.textoCuerpo,
         )
@@ -333,8 +339,8 @@ private fun FilaNotificacion(
 ) {
     val exp = n.expedienteId?.let { d.expPorId[it] }
     val (tipo, textoEstado) = estadoNotif(n, d, estado)
-    val origen = if (n.origen == pe.expedita.domain.OrigenNotificacion.GMAIL) "SINOE · " else ""
-    val notificada = "${origen}notificada ${fecha(n.recibido)}${if (n.casilla) " por casilla" else ""}" +
+    val origen = if (n.esAvisoCej) "CEJ · " else if (n.origen == pe.expedita.domain.OrigenNotificacion.GMAIL) "SINOE · " else ""
+    val notificada = origen + textoRecibida(n) +
         (if (estado == EstadoNotificacion.ATENDIDA && n.atendidaEn != null) " · atendida ${fecha(n.atendidaEn)}" else "") +
         (if (!n.resumen.isNullOrEmpty()) " · ${n.resumen}" else "")
     FilaPlazo(
@@ -534,21 +540,24 @@ fun DefinirPlazo(notificacion: Notificacion, alCerrar: () -> Unit) {
     var manual by remember { mutableStateOf<LocalDate?>(null) }
     var guardando by remember { mutableStateOf(false) }
     var verTexto by remember { mutableStateOf(false) }
-    val computo = previsualizarPlazo(d.calendario, notificacion.recibido, casilla, actoId.ifEmpty { null })
+    // Lo visto en el CEJ no es una notificación: hay que indicar cuándo se notificó de verdad
+    val deCej = notificacion.esAvisoCej
+    var recibido by remember { mutableStateOf(if (deCej) null else notificacion.recibido) }
+    val computo = recibido?.let { previsualizarPlazo(d.calendario, it, casilla, actoId.ifEmpty { null }) }
 
     fun guardar() {
         guardando = true
         scope.launch {
             try {
                 val venc = manual ?: computo?.vencimiento
-                c.notificaciones.actualizar(
-                    notificacion.id,
-                    Cambios<Notificacion>()
-                        .fijar("acto_id", actoId.ifEmpty { null })
-                        .fijar("casilla", casilla)
-                        .fijar("efecto", computo?.efecto ?: fechaEfecto(d.calendario, notificacion.recibido, casilla))
-                        .fijar("vencimiento", venc),
-                )
+                val cambios = Cambios<Notificacion>()
+                    .fijar("acto_id", actoId.ifEmpty { null })
+                    .fijar("casilla", casilla)
+                    .fijar("vencimiento", venc)
+                recibido?.let {
+                    cambios.fijar("recibido", it).fijar("efecto", computo?.efecto ?: fechaEfecto(d.calendario, it, casilla))
+                }
+                c.notificaciones.actualizar(notificacion.id, cambios)
                 avisar(if (venc != null) "Plazo definido. Vence el $venc" else "Plazo definido")
                 alCerrar()
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -566,10 +575,13 @@ fun DefinirPlazo(notificacion: Notificacion, alCerrar: () -> Unit) {
         titulo = "Definir plazo",
         alCerrar = { if (!guardando) alCerrar() },
         guardarTexto = if (guardando) "Guardando…" else "Guardar plazo",
-        guardarHabilitado = !guardando && (actoId.isNotEmpty() || manual != null),
+        guardarHabilitado = !guardando && (manual != null || (actoId.isNotEmpty() && recibido != null)),
         alGuardar = ::guardar,
     ) {
-        Text("${notificacion.asunto} · notificada el ${notificacion.recibido}", style = MaterialTheme.typography.bodyMedium, color = ExpeditaTema.colores.grafito)
+        Text("${notificacion.asunto} · ${if (deCej) "vista en el CEJ" else "notificada"} el ${notificacion.recibido}", style = MaterialTheme.typography.bodyMedium, color = ExpeditaTema.colores.grafito)
+        if (deCej) {
+            CampoFecha(recibido, { recibido = it }, "Fecha de notificación", Modifier.fillMaxWidth(), maximo = d.hoy, ayuda = "La de la cédula o la casilla, no la del CEJ. El plazo se cuenta desde esa fecha.")
+        }
         Selector("Acto a cumplir", actoId, listOf("") + actos.map { it.id }, { id -> if (id.isEmpty()) "Sin plazo del catálogo" else actos.firstOrNull { it.id == id }?.let { a -> "${a.nombre} — ${a.dias} ${if (a.unidad == UnidadPlazo.NATURALES) "naturales" else "hábiles"}" } ?: id }, Modifier.fillMaxWidth()) { actoId = it }
         CasillaTexto(casilla, { casilla = it }, "Notificada por casilla electrónica (surte efecto al 2.º día hábil)")
         if (computo != null) Text(computo.detalle, style = MaterialTheme.typography.bodyMedium, color = ExpeditaTema.colores.sello)

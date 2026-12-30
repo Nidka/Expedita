@@ -3,7 +3,7 @@ import { extraerDeCorreo } from '@/domain/notificaciones/extraer'
 import { hoyEnLima } from '@/domain/shared/fecha'
 import type { MensajeCorreo } from '../ports'
 import type { Contenedor } from '../contenedor'
-import { registrarNotificacion } from './notificaciones'
+import { calendarioDeOrg, registrarNotificacion } from './notificaciones'
 
 export interface ResultadoSinoe {
   nuevas: Notificacion[]
@@ -21,6 +21,7 @@ export async function importarAvisosSinoe(c: Contenedor, mensajes: MensajeCorreo
   const nuevas: Notificacion[] = []
   const sinNumero: MensajeCorreo[] = []
   let yaRegistrados = 0
+  let calendario: Awaited<ReturnType<typeof calendarioDeOrg>> | undefined
 
   // Del más antiguo al más nuevo, para que la bandeja quede en orden
   for (const m of [...mensajes].sort((a, b) => a.fecha.localeCompare(b.fecha))) {
@@ -33,6 +34,7 @@ export async function importarAvisosSinoe(c: Contenedor, mensajes: MensajeCorreo
       sinNumero.push(m)
       continue
     }
+    calendario ??= await calendarioDeOrg(c)
     try {
       const { notificacion } = await registrarNotificacion(c, {
         numero: datos.numero,
@@ -42,7 +44,7 @@ export async function importarAvisosSinoe(c: Contenedor, mensajes: MensajeCorreo
         texto: m.texto,
         origen: 'gmail',
         origenRef: m.id,
-      })
+      }, calendario)
       nuevas.push(notificacion)
       existentes.add(m.id)
     } catch (e) {

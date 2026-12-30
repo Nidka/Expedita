@@ -109,7 +109,7 @@ fun rememberGuia(): Guia {
             claveDefinida = demo || leerLocal(CLAVE_DEFINIDA) == "1",
             config = ConfigGuia(
                 membreteTitulo = d.config.membreteTitulo,
-                gmailUrl = d.config.gmailUrl,
+                sinoe = !d.config.gmailUrl.isNullOrEmpty() || d.notificaciones.any { it.origen == pe.expedita.domain.OrigenNotificacion.GMAIL },
                 driveUrl = d.config.driveUrl,
                 diasInhabiles = d.config.diasInhabiles,
             ),

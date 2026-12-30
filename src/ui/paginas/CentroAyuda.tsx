@@ -10,7 +10,7 @@ import { ContenidoTema } from '../componentes/Ayuda'
 import { BotonEnlace, EncabezadoPagina } from '../componentes/base'
 import { Michi } from '../componentes/marca'
 import { abrirRecorrido, useGuia } from '../guia'
-import { BarraProgreso } from './PrimerosPasos'
+import { BarraProgreso } from '../componentes/BarraProgreso'
 
 const PREGUNTAS: [string, string][] = [
   [
@@ -19,7 +19,7 @@ const PREGUNTAS: [string, string][] = [
   ],
   [
     '¿Expedita entra al SINOE o al CEJ con mi usuario?',
-    'No. No guarda contraseñas del Poder Judicial ni resuelve captchas. Lee los avisos que ya llegan a tu Gmail y te prepara la consulta del CEJ para que la hagas tú.',
+    'No. No guarda contraseñas del Poder Judicial ni resuelve captchas. Lee los avisos que ya llegan a tu Gmail y compara la ficha del CEJ que tú consultas y pegas en Ronda CEJ para avisarte de lo nuevo.',
   ],
   [
     '¿Qué pasa si me equivoco al registrar algo?',

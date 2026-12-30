@@ -1,5 +1,5 @@
 import { strToU8, zipSync } from 'fflate'
-import type { GeneradorWord, Membrete } from '@/application/ports'
+import type { Membrete } from '@/application/ports'
 
 /**
  * Genera un .docx (Office Open XML) sin librerías pesadas: solo XML y un zip.
@@ -91,9 +91,4 @@ export function generarDocx(texto: string, membrete: Membrete, titulo = 'Escrito
     'word/footer1.xml': strToU8(PIE),
     'word/_rels/document.xml.rels': strToU8(RELS_DOC),
   })
-}
-
-export const generadorWord: GeneradorWord = {
-  generar: (texto, membrete, titulo) =>
-    new Blob([generarDocx(texto, membrete, titulo) as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }),
 }

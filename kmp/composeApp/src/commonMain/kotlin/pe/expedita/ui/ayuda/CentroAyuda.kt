@@ -53,7 +53,7 @@ private val PREGUNTAS = listOf(
     "¿Dónde están guardados los datos?" to
         "En una base de datos privada del estudio (Supabase), con acceso solo para las personas del equipo. Cada noche se guarda una copia de seguridad cifrada. Nadie de otro estudio puede ver nada.",
     "¿Expedita entra al SINOE o al CEJ con mi usuario?" to
-        "No. No guarda contraseñas del Poder Judicial ni resuelve captchas. Lee los avisos que ya llegan a tu Gmail y te prepara la consulta del CEJ para que la hagas tú.",
+        "No. No guarda contraseñas del Poder Judicial ni resuelve captchas. Lee los avisos que ya llegan a tu Gmail y compara la ficha del CEJ que tú consultas y pegas en Ronda CEJ para avisarte de lo nuevo.",
     "¿Qué pasa si me equivoco al registrar algo?" to
         "Toda acción se puede editar. Si la eliminas, la notificación que atendía vuelve a quedar pendiente. Los administradores ven el historial de cambios en Ajustes → Actividad.",
     "¿Funciona en el celular?" to

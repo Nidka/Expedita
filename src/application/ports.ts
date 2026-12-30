@@ -11,6 +11,7 @@ import type {
   Id,
   Juzgado,
   Miembro,
+  MovimientoCej,
   Notificacion,
   Rol,
   Visita,
@@ -19,6 +20,7 @@ import type {
 import type { AvanceCliente, EnlaceCliente } from '@/domain/avance/avance'
 import type { ModeloEscrito } from '@/domain/escritos/plantilla'
 import type { CatalogoDrive } from '@/domain/documentos/drive'
+import type { MovimientoLeido } from '@/domain/cej/leer-ficha'
 import type { Feriado } from '@/domain/plazos/feriados'
 import type { FechaISO } from '@/domain/shared/fecha'
 
@@ -47,6 +49,13 @@ export interface AccionRepo extends Repositorio<Accion> {
 export type NotificacionRepo = Repositorio<Notificacion>
 export type AudienciaRepo = Repositorio<Audiencia>
 
+/** Actuaciones ya leídas del CEJ, para detectar las nuevas. */
+export interface MovimientosCejRepo {
+  delExpediente(expedienteId: Id): Promise<MovimientoCej[]>
+  /** Guarda las que falten (por huella) y devuelve solo las que se agregaron. */
+  guardar(expedienteId: Id, movimientos: MovimientoLeido[]): Promise<MovimientoCej[]>
+}
+
 export interface VisitaRepo extends Repositorio<Omit<Visita, 'items'> & { items?: VisitaItem[] }> {
   listarConItems(): Promise<Visita[]>
   crearConItems(visita: Nuevo<Omit<Visita, 'items'>>, items: Omit<VisitaItem, 'id' | 'visitaId'>[]): Promise<Visita>
@@ -64,6 +73,8 @@ export interface ConfigRepo {
   feriados(): Promise<Feriado[]>
   /** Datos para conectar scripts externos (recordatorio). Solo administradores. */
   datosIntegracion(): Promise<{ supabaseUrl: string; clavePublica: string; claveEstudio: string }>
+  /** Última vez que el script de Google revisó el correo del SINOE (ISO 8601) */
+  ultimaRevisionSinoe(): Promise<string | undefined>
 }
 
 export interface Invitacion {
@@ -146,7 +157,7 @@ export interface Membrete {
 }
 
 export interface GeneradorWord {
-  generar(texto: string, membrete: Membrete, titulo?: string): Blob
+  generar(texto: string, membrete: Membrete, titulo?: string): Promise<Blob>
 }
 
 /** Biblioteca de modelos de escritos y jurisprudencia del estudio (RF-37). */

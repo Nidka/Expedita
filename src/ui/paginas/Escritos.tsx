@@ -73,11 +73,15 @@ export function Escritos() {
     toast.success('Jurisprudencia insertada')
   }
 
-  const descargarWord = () => {
+  const descargarWord = async () => {
     if (!texto.trim()) return toast.error('El escrito está vacío.')
     const titulo = elegido?.titulo ?? 'Escrito'
-    const blob = c.word.generar(texto, { titulo: d.config.membreteTitulo || d.sesion.orgNombre, detalle: d.config.membreteDetalle }, titulo)
-    descargar(nombreArchivo(titulo, exp), blob)
+    try {
+      const blob = await c.word.generar(texto, { titulo: d.config.membreteTitulo || d.sesion.orgNombre, detalle: d.config.membreteDetalle }, titulo)
+      descargar(nombreArchivo(titulo, exp), blob)
+    } catch {
+      return toast.error('No se pudo generar el Word. Revisa tu conexión e inténtalo de nuevo.')
+    }
     if (faltan.length) toast.warning('Descargado con datos por completar', { description: faltan.join(', ') })
     else toast.success('Escrito descargado')
   }

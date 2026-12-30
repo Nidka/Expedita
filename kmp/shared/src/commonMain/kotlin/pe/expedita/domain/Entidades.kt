@@ -171,6 +171,36 @@ data class Notificacion(
     @SerialName("creado_en") val creadoEn: String = "",
 )
 
+/** Referencia de los avisos detectados al leer la ficha del CEJ */
+const val PREFIJO_CEJ = "cej:"
+
+/** Aviso visto en el CEJ: `recibido` es el día en que se vio, NO la fecha de notificación. */
+val Notificacion.esAvisoCej: Boolean get() = origenRef?.startsWith(PREFIJO_CEJ) == true
+
+@Serializable
+enum class TipoMovimientoCej(val valor: String) {
+    /** Acto del juzgado */
+    @SerialName("resolucion") RESOLUCION("resolucion"),
+
+    /** Escrito de parte */
+    @SerialName("ingreso") INGRESO("ingreso"),
+}
+
+/** Actuación del expediente leída de la ficha del CEJ */
+@Serializable
+data class MovimientoCej(
+    val id: Id = "",
+    @SerialName("org_id") val orgId: Id = "",
+    @SerialName("expediente_id") val expedienteId: Id,
+    val huella: String,
+    val tipo: TipoMovimientoCej,
+    val fecha: LocalDate,
+    val acto: String? = null,
+    val resolucion: String? = null,
+    val sumilla: String? = null,
+    @SerialName("creado_en") val creadoEn: String = "",
+)
+
 @Serializable
 enum class TipoAudiencia(val texto: String) {
     @SerialName("Conciliación") CONCILIACION("Conciliación"),

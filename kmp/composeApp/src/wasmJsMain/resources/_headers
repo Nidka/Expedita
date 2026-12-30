@@ -10,9 +10,10 @@
   Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self' data: blob: https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; manifest-src 'self'
 
 # Los módulos WebAssembly deben servirse con este tipo para compilarse en streaming.
+# Su nombre es la huella del contenido: si cambian, cambia el nombre, así que no hace falta revalidarlos.
 /*.wasm
   Content-Type: application/wasm
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: public, max-age=31536000, immutable
 
 # El JavaScript de arranque no lleva huella en el nombre: siempre se revalida.
 /*.js

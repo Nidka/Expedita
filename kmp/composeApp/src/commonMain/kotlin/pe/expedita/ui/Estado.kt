@@ -7,12 +7,12 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import pe.expedita.application.ColaRecargas
 import pe.expedita.application.Contenedor
 import pe.expedita.application.Sesion
 import pe.expedita.domain.Accion
@@ -29,6 +29,8 @@ import pe.expedita.domain.agenda.Snapshot
 import pe.expedita.domain.agenda.indiceUltimaAccion
 import pe.expedita.domain.plazos.CalendarioHabil
 import pe.expedita.domain.plazos.Feriado
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 
 /** Tablas del estudio tal como las entrega el contenedor. */
 data class Tablas(
@@ -65,6 +67,8 @@ class Datos(
     val snapshot: Snapshot get() = Snapshot(expedientes, acciones, notificaciones, audiencias, visitas)
 }
 
+private val TABLAS_CARGA = listOf("expedientes", "acciones", "notificaciones", "audiencias", "visitas", "juzgados", "config")
+
 private val TABLAS_VIGILADAS = listOf(
     "expedientes", "acciones", "notificaciones", "audiencias", "visitas", "visita_items", "juzgados", "config", "config_org",
 )
@@ -72,61 +76,78 @@ private val TABLAS_VIGILADAS = listOf(
 /**
  * Cargador de los datos de un estudio (el `ProveedorDatos` de contexto.tsx).
  * Se suscribe a [pe.expedita.application.CanalCambios]: los cambios propios llegan al instante y los de otros usuarios
- * por Realtime; se agrupan en una ráfaga de 120 ms para no recargar varias veces.
+ * por Realtime; [ColaRecargas] los agrupa y evita que se pierdan o se pisen.
  */
 class EstudioEnVivo(val c: Contenedor, val sesion: Sesion, private val scope: CoroutineScope) {
     private val _datos = MutableStateFlow(Datos(Tablas(), cargando = true, sesion = sesion, hoy = c.reloj.hoy()))
     val datos: StateFlow<Datos> = _datos
 
-    private val pendientes = LinkedHashSet<String>()
-    private var temporizador: Job? = null
-    private var ultimoError: String? = null
-    val error: String? get() = ultimoError
+    private val cola = ColaRecargas(scope, cargar = ::cargar)
+    private var ultimaCompleta = Clock.System.now()
+
+    /** Falló la primera carga. Se avisa en vez de mostrar el estudio vacío: parecería que no hay nada por vencer. */
+    private val _sinDatos = MutableStateFlow(false)
+    val sinDatos: StateFlow<Boolean> = _sinDatos
 
     init {
         scope.launch {
             try {
-                recargar(null)
+                cola.recargarTodas(TABLAS_CARGA)
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
-                ultimoError = e.message
+            } catch (_: Exception) {
+                _sinDatos.value = true
             }
             _datos.update { Datos(it.tablas, cargando = false, sesion = sesion, hoy = c.reloj.hoy()) }
         }
         scope.launch {
             c.cambios.suscribir(TABLAS_VIGILADAS).collect { tabla ->
-                pendientes.add(if (tabla == "config_org") "config" else if (tabla == "visita_items") "visitas" else tabla)
-                temporizador?.cancel()
-                temporizador = scope.launch {
-                    delay(120)
-                    val lote = pendientes.toList()
-                    pendientes.clear()
-                    for (t in lote) runCatching { recargar(t) }
-                }
+                cola.avisar(if (tabla == "config_org") "config" else if (tabla == "visita_items") "visitas" else tabla)
             }
         }
     }
 
     /** Recarga una tabla (o todas si [tabla] es null). */
     suspend fun recargar(tabla: String?) {
-        var t = _datos.value.tablas
-        val claves = if (tabla != null) listOf(tabla) else listOf("expedientes", "acciones", "notificaciones", "audiencias", "visitas", "juzgados", "config")
-        for (k in claves) {
-            t = when (k) {
-                "expedientes" -> t.copy(expedientes = c.expedientes.listar())
-                "acciones" -> t.copy(acciones = c.acciones.listar())
-                "notificaciones" -> t.copy(notificaciones = c.notificaciones.listar())
-                "audiencias" -> t.copy(audiencias = c.audiencias.listar())
-                "visitas" -> t.copy(visitas = c.visitas.listarConItems())
-                "juzgados" -> t.copy(juzgados = c.juzgados.listar())
-                "config" -> t.copy(config = c.config.obtener(), feriados = c.config.feriados())
-                else -> t
+        if (tabla != null) return cola.recargar(tabla)
+        ultimaCompleta = Clock.System.now()
+        cola.recargarTodas(TABLAS_CARGA)
+        _sinDatos.value = false
+    }
+
+    /**
+     * Al volver a la app se refresca todo: Realtime pudo perder eventos mientras tanto, y la fecha de hoy pudo cambiar.
+     * Sin conexión no hace nada: quedan los datos que ya estaban.
+     */
+    fun alVolver() {
+        if (_datos.value.cargando || Clock.System.now() - ultimaCompleta < 15.seconds) return
+        scope.launch {
+            try {
+                recargar(null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
             }
-            // Se publica tabla por tabla: la pantalla se va llenando sin esperar a la última.
-            val tablasNuevas = t
-            _datos.update { Datos(tablasNuevas, it.cargando, sesion, c.reloj.hoy()) }
         }
+    }
+
+    private suspend fun cargar(tabla: String) {
+        val cambio: (Tablas) -> Tablas = when (tabla) {
+            "expedientes" -> c.expedientes.listar().let { x -> { it.copy(expedientes = x) } }
+            "acciones" -> c.acciones.listar().let { x -> { it.copy(acciones = x) } }
+            "notificaciones" -> c.notificaciones.listar().let { x -> { it.copy(notificaciones = x) } }
+            "audiencias" -> c.audiencias.listar().let { x -> { it.copy(audiencias = x) } }
+            "visitas" -> c.visitas.listarConItems().let { x -> { it.copy(visitas = x) } }
+            "juzgados" -> c.juzgados.listar().let { x -> { it.copy(juzgados = x) } }
+            "config" -> {
+                val config = c.config.obtener()
+                val feriados = c.config.feriados();
+                { it.copy(config = config, feriados = feriados) }
+            }
+            else -> return
+        }
+        // Se cambia solo esta tabla sobre lo más reciente: otra pudo terminar de cargar mientras tanto.
+        _datos.update { Datos(cambio(it.tablas), it.cargando, sesion, c.reloj.hoy()) }
     }
 }
 

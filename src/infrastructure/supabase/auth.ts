@@ -1,3 +1,4 @@
+import { isAuthRetryableFetchError } from '@supabase/supabase-js'
 import type { AuthPort, Sesion } from '@/application/ports'
 import type { Miembro } from '@/domain/entidades'
 import { lanzarSiError, supabase } from './cliente'
@@ -13,7 +14,9 @@ export class AuthSupabase implements AuthPort {
   }
 
   async sesionActual(): Promise<Sesion | null> {
-    const { data } = await supabase().auth.getUser()
+    const { data, error } = await supabase().auth.getUser()
+    // Sin conexión no se sabe si la sesión sigue siendo válida: no es lo mismo que haberla cerrado
+    if (error && isAuthRetryableFetchError(error)) throw new Error('No se pudo comprobar la sesión. Revisa tu conexión.')
     if (!data.user) return (this.sesion = null)
     await supabase().rpc('aceptar_invitaciones')
     const r = await supabase()

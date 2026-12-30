@@ -15,6 +15,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,9 +28,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import pe.expedita.application.Cambios
+import pe.expedita.application.Contenedor
 import pe.expedita.domain.ConfigOrg
 import pe.expedita.domain.documentos.CatalogoDrive
 import pe.expedita.domain.documentos.ResultadoEmparejamiento
@@ -46,10 +49,22 @@ import pe.expedita.ui.fase2b.TituloTarjeta
 import pe.expedita.ui.fase2b.rememberCopiar
 import pe.expedita.ui.plataforma.origenApp
 
+/** Avisos del SINOE y recordatorio diario: un solo script para los dos. */
+private const val SCRIPT_CORREO = "expedita-correo.gs"
 private const val URL_SCRIPTS = "https://script.google.com/home/projects/create"
 
 @OptIn(ExperimentalResourceApi::class)
 private suspend fun leerScript(nombre: String): String = Res.readBytes("files/$nombre").decodeToString()
+
+/** Script con los datos del estudio ya puestos: quien lo instala no tiene que copiar nada más. */
+private suspend fun scriptDelEstudio(c: Contenedor, nombre: String): String {
+    val d = c.config.datosIntegracion()
+    return leerScript(nombre)
+        .replace("__SUPABASE_URL__", d.supabaseUrl)
+        .replace("__CLAVE_PUBLICA__", d.clavePublica)
+        .replace("__CLAVE_ESTUDIO__", d.claveEstudio)
+        .replace("__APP_URL__", origenApp())
+}
 
 /** Ajustes → Recordatorio: correo diario de lo urgente (RF-42), enviado por un script de Google del estudio. */
 @Composable
@@ -65,13 +80,7 @@ internal fun PestanaRecordatorio() {
         copiando = true
         alcance.launch {
             try {
-                val d = estudio.c.config.datosIntegracion()
-                val texto = leerScript("expedita-recordatorio.gs")
-                    .replace("__SUPABASE_URL__", d.supabaseUrl)
-                    .replace("__CLAVE_PUBLICA__", d.clavePublica)
-                    .replace("__CLAVE_ESTUDIO__", d.claveEstudio)
-                    .replace("__APP_URL__", origenApp())
-                copiar(texto)
+                copiar(scriptDelEstudio(estudio.c, SCRIPT_CORREO))
                 avisar("Script copiado con los datos del estudio. Pégalo en script.google.com y ejecuta «activar».")
             } catch (e: CancellationException) {
                 throw e
@@ -88,20 +97,20 @@ internal fun PestanaRecordatorio() {
             Tarjeta {
                 TituloTarjeta(
                     "Recordatorio diario por correo",
-                    "De lunes a viernes a las 8:00 (hora de Lima) llega a todo el equipo un correo con lo vencido, lo que vence en los próximos 7 días y las audiencias de los próximos 3 días. Si no hay nada pendiente, no se envía. Lo envía el Gmail del estudio, sin límites de Supabase.",
+                    "De lunes a viernes a las 8:00 (hora de Lima) llega a todo el equipo un correo con lo vencido, lo que vence en los próximos 7 días y las audiencias de los próximos 3 días. Si no hay nada pendiente, no se envía. Es el mismo script de Ajustes → SINOE: si ya lo activaste, no tienes que hacer nada más.",
                 )
                 BotonContorno(if (copiando) "Preparando…" else "Copiar script", ::copiarScript, habilitado = !copiando)
                 ListaNumerada(
                     listOf(
                         "Pulsa «Copiar script» (ya incluye los datos del estudio).",
                         "Con el Gmail del estudio entra a script.google.com, crea un proyecto nuevo, pega el script y guarda.",
-                        "Elige la función **activar**, pulsa **Ejecutar** y autoriza. Queda programado.",
+                        "Elige la función **activar**, pulsa **Ejecutar** y autoriza. Quedan activos el recordatorio y los avisos del SINOE.",
                         "Para probarlo al momento, ejecuta **enviarAhora**: llega el correo a todo el equipo.",
                     ),
                 )
                 BotonTexto("Abrir script.google.com", { uri.openUri(URL_SCRIPTS) })
                 Text(
-                    "El script lleva la clave secreta del estudio: no lo compartas fuera del estudio. Para quitar el recordatorio, ejecuta desactivar.",
+                    "El script lleva la clave secreta del estudio: no lo compartas fuera del estudio. Para quitar solo el recordatorio, pon RECORDATORIO_DIARIO = false y ejecuta activar.",
                     style = MaterialTheme.typography.bodySmall,
                     color = pe.expedita.ui.tema.ExpeditaTema.colores.advertenciaTexto,
                 )
@@ -135,12 +144,12 @@ internal fun PestanaSinoe() {
     fun copiarScript() {
         alcance.launch {
             try {
-                copiar(leerScript("expedita-gmail.gs"))
-                avisar("Script copiado. Pégalo en script.google.com.")
+                copiar(scriptDelEstudio(estudio.c, SCRIPT_CORREO))
+                avisar("Script copiado con los datos del estudio. Pégalo en script.google.com y ejecuta «activar».")
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
-                avisar("No se pudo copiar")
+            } catch (e: Exception) {
+                avisar(e.message ?: "No se pudo copiar el script.")
             }
         }
     }
@@ -166,6 +175,20 @@ internal fun PestanaSinoe() {
         }
     }
 
+    var revisado by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        // Al volver de script.google.com la hora aparece sola
+        while (true) {
+            try {
+                revisado = estudio.c.config.ultimaRevisionSinoe()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+            delay(20_000)
+        }
+    }
+
     val conectado = !cfg.gmailUrl.isNullOrEmpty() && !cfg.gmailToken.isNullOrEmpty() && cfg.gmailUrl != "demo"
 
     PanelesAjustes(
@@ -173,26 +196,41 @@ internal fun PestanaSinoe() {
             Tarjeta {
                 TituloTarjeta(
                     "Avisos del SINOE desde Gmail",
-                    "Mientras alguien del estudio tenga Expedita abierta, cada 10 minutos se revisa el correo y cada aviso nuevo entra a la bandeja con su expediente. El script solo lee; no envía ni borra correos, y no se guarda ninguna contraseña del SINOE.",
+                    "Google revisa el correo cada 5 minutos, aunque Expedita esté cerrada. Cada aviso entra a Notificaciones con su expediente y el equipo recibe un correo. El mismo script envía el recordatorio diario. No se guarda ninguna contraseña del SINOE.",
                 )
                 BotonContorno("Copiar script", ::copiarScript)
                 ListaNumerada(
                     listOf(
-                        "Con la cuenta de Gmail que recibe los avisos, entra a script.google.com y crea un proyecto nuevo.",
-                        "Borra lo que aparece, pega el script (botón «Copiar script») y guarda.",
-                        "Si los avisos no llegan desde una dirección `@pj.gob.pe`, ajusta la línea `CONSULTA` (se escribe igual que en el buscador de Gmail).",
-                        "Elige la función **configurar**, pulsa **Ejecutar** y autoriza. En el registro aparece la **CLAVE**.",
-                        "**Implementar → Nueva implementación → Aplicación web**: «Ejecutar como: Yo» y «Quién tiene acceso: Cualquier usuario». Copia la URL que termina en `/exec`.",
-                        "Pega la URL y la clave aquí y pulsa «Guardar y probar».",
+                        "Pulsa «Copiar script» (ya incluye los datos del estudio).",
+                        "Con el Gmail que recibe los avisos entra a script.google.com, crea un proyecto nuevo, pega el script y guarda.",
+                        "Elige la función **activar**, pulsa **Ejecutar** y autoriza. Se hace una sola vez.",
                     ),
                 )
                 BotonTexto("Abrir script.google.com", { uri.openUri(URL_SCRIPTS) })
+                Text(
+                    "El script lleva la clave secreta del estudio: no lo compartas. Para dejar de usarlo, ejecuta desactivar.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = pe.expedita.ui.tema.ExpeditaTema.colores.advertenciaTexto,
+                )
             }
         },
         {
             Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 Tarjeta {
-                    TituloTarjeta(if (conectado) "Conexión" else "Datos de conexión", if (conectado) "El correo está conectado y se revisa automáticamente." else null)
+                    TituloTarjeta(
+                        "Estado",
+                        revisado?.let { "Activado. Última revisión del correo: ${horaLima(it)}" }
+                            ?: "Aún no se ha activado. Cuando ejecutes «activar», aquí verás la hora de la última revisión.",
+                    )
+                    Text(
+                        "El correo del SINOE es solo un aviso y puede no llegar: entra también a la casilla con regularidad.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                // Instalaciones anteriores, por URL: siguen funcionando mientras la app esté abierta
+                if (conectado) Tarjeta {
+                    TituloTarjeta("Conexión anterior", "Sigue funcionando solo con Expedita abierta. Con el script nuevo ya no hace falta.")
                     CampoTexto(url, { url = it }, "URL del script (termina en /exec)", teclado = KeyboardType.Uri, marcador = "https://script.google.com/macros/s/…/exec")
                     CampoTexto(clave, { clave = it }, "Clave", mono = true, ayuda = "La que aparece en el registro al ejecutar «configurar».")
                     if (error != null) Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))

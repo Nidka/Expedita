@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -50,11 +51,14 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import pe.expedita.application.casosuso.RegistrarAccionCmd
+import pe.expedita.application.casosuso.ResultadoCej
+import pe.expedita.application.casosuso.importarFichaCej
 import pe.expedita.application.casosuso.registrarAccion
 import pe.expedita.domain.EstadoExpediente
 import pe.expedita.domain.OrigenAccion
 import pe.expedita.domain.TipoAccion
 import pe.expedita.domain.agenda.ItemRonda
+import pe.expedita.domain.cej.tituloMovimiento
 import pe.expedita.domain.agenda.URL_CEJ
 import pe.expedita.domain.agenda.colaRonda
 import pe.expedita.domain.expediente.parsearNumeroExpediente
@@ -63,6 +67,7 @@ import pe.expedita.infrastructure.almacenLocalPlataforma
 import pe.expedita.ui.LocalAvisar
 import pe.expedita.ui.LocalEstudio
 import pe.expedita.ui.RutaRegistrar
+import pe.expedita.ui.componentes.CampoTextoLargo
 import pe.expedita.ui.componentes.Codigo
 import pe.expedita.ui.componentes.EncabezadoPagina
 import pe.expedita.ui.componentes.EstadoVacio
@@ -115,7 +120,12 @@ fun PantallaRonda(alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (
     var resultados by remember { mutableStateOf<List<Resultado>>(emptyList()) }
     var novedad by remember { mutableStateOf<String?>(null) }
     var guardando by remember { mutableStateOf(false) }
+    var leido by remember { mutableStateOf<ResultadoCej?>(null) }
+    var errorFicha by remember { mutableStateOf<String?>(null) }
+    var enCampoFicha by remember { mutableStateOf(false) }
     val foco = remember { FocusRequester() }
+    val focoFicha = remember { FocusRequester() }
+    var focoPorCtrl by remember { mutableStateOf(false) }
 
     val carpetas = remember(d.expedientes) {
         d.expedientes.filter { it.estado == EstadoExpediente.ACTIVO && !it.materia.isNullOrEmpty() }.map { it.materia!! }.distinct().sortedWith { a, b -> compararEs(a, b) }
@@ -136,6 +146,8 @@ fun PantallaRonda(alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (
     fun avanzar(r: Resultado) {
         resultados = resultados + r
         novedad = null
+        leido = null
+        errorFicha = null
         indice += 1
     }
 
@@ -174,10 +186,33 @@ fun PantallaRonda(alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (
         }
     }
 
+    /** Lee la ficha copiada del CEJ y compara con lo guardado. */
+    fun leerFicha(texto: String) {
+        val e = exp ?: return
+        // Lo que se escribe a mano no es una ficha: solo interesa lo pegado
+        if (guardando || leido != null || texto.length < 40) return
+        guardando = true
+        errorFicha = null
+        scope.launch {
+            try {
+                leido = importarFichaCej(c, e, texto, responsable())
+                runCatching { foco.requestFocus() }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                errorFicha = ex.message ?: "No se pudo leer la ficha."
+            } finally {
+                guardando = false
+            }
+        }
+    }
+
+    fun seguir(r: ResultadoCej) = avanzar(if (r.nuevos.isNotEmpty() && !r.primeraLectura) Resultado.NOVEDAD else Resultado.SIN_NOVEDAD)
+
     val encabezado: @Composable () -> Unit = {
         EncabezadoPagina(
             "Ronda de revisión en el CEJ",
-            "Un expediente a la vez: abre el CEJ, revisa y deja constancia con un clic. Las revisiones quedan en el historial de cada expediente.",
+            "Un expediente a la vez: abre el CEJ, copia la ficha y pégala aquí. Expedita la compara con la última revisión y te avisa de lo nuevo. Las revisiones quedan en el historial de cada expediente.",
         )
     }
 
@@ -236,7 +271,20 @@ fun PantallaRonda(alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (
                             .focusRequester(foco)
                             .focusable()
                             .onKeyEvent { ev ->
-                                if (ev.type != KeyEventType.KeyDown || novedad != null || guardando) return@onKeyEvent false
+                                // Ctrl+V debe pegar la ficha aunque el cursor no esté en el campo: Ctrl lo lleva allí y, si no se pegó, lo devuelve
+                                if (ev.key == Key.CtrlLeft || ev.key == Key.CtrlRight || ev.key == Key.MetaLeft || ev.key == Key.MetaRight) {
+                                    if (ev.type == KeyEventType.KeyDown && !enCampoFicha && novedad == null && leido == null && !guardando) {
+                                        focoPorCtrl = true
+                                        runCatching { focoFicha.requestFocus() }
+                                    } else if (ev.type == KeyEventType.KeyUp && focoPorCtrl) {
+                                        focoPorCtrl = false
+                                        runCatching { foco.requestFocus() }
+                                    }
+                                    return@onKeyEvent false
+                                }
+                                if (ev.type != KeyEventType.KeyDown || novedad != null || guardando || enCampoFicha) return@onKeyEvent false
+                                val r = leido
+                                if (r != null) return@onKeyEvent if (ev.key == Key.DirectionRight) { seguir(r); true } else false
                                 when (ev.key) {
                                     Key.S -> { registrar(false); true }
                                     Key.H -> { novedad = ""; true }
@@ -250,7 +298,7 @@ fun PantallaRonda(alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text("${indice + 1} de ${lista.size}", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium))
-                                BotonTexto("Terminar aquí", { indice = lista.size })
+                                BotonTexto("Terminar aquí", { indice = lista.size }, habilitado = !guardando)
                             }
                             LinearProgressIndicator(progress = { indice.toFloat() / lista.size }, Modifier.fillMaxWidth())
                         }
@@ -279,7 +327,8 @@ fun PantallaRonda(alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Mono(exp.numero)
                                         BotonContorno("Copiar", { copiar(exp.numero, "Número copiado") })
-                                        BotonContorno("Abrir CEJ", { uri.openUri(URL_CEJ) })
+                                        // El cursor queda en el campo de la ficha: al volver basta con pegar
+                                        BotonContorno("Abrir CEJ", { runCatching { focoFicha.requestFocus() }; uri.openUri(URL_CEJ) })
                                     }
                                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         for ((k, v) in camposCej(exp.numero)) {
@@ -292,6 +341,23 @@ fun PantallaRonda(alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (
                                             }
                                         }
                                     }
+                                }
+                                val r = leido
+                                if (r != null) {
+                                    ResultadoLectura(r)
+                                } else if (novedad == null) {
+                                    CampoTextoLargo(
+                                        // Nunca muestra la ficha: al pegarla se lee y el campo queda libre
+                                        "",
+                                        ::leerFicha,
+                                        "Ficha del CEJ",
+                                        Modifier.focusRequester(focoFicha).onFocusChanged { enCampoFicha = it.hasFocus },
+                                        minLineas = 1,
+                                        maxLineas = 1,
+                                        placeholder = if (guardando) "Leyendo…" else "Pega aquí la ficha copiada",
+                                        error = errorFicha,
+                                        ayuda = "En el detalle del expediente pulsa Ctrl+A y Ctrl+C; vuelve aquí y pulsa Ctrl+V.",
+                                    )
                                 }
                                 val nov = novedad
                                 if (nov != null) {
@@ -313,21 +379,61 @@ fun PantallaRonda(alAbrir: (String) -> Unit, alIr: (Any) -> Unit, alRegistrar: (
                                 }
                                 HorizontalDivider()
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    if (nov == null) {
-                                        BotonPrimario("Sin novedad", { registrar(false) }, habilitado = !guardando)
-                                        BotonContorno("Hubo novedad", { novedad = "" })
+                                    if (r != null) {
+                                        BotonPrimario("Siguiente expediente", { seguir(r) })
+                                    } else if (nov == null) {
+                                        BotonContorno("Sin novedad", { registrar(false) }, habilitado = !guardando)
+                                        BotonContorno("Hubo novedad", { novedad = "" }, habilitado = !guardando)
                                     } else {
                                         BotonPrimario(if (guardando) "Guardando…" else "Guardar y seguir", { registrar(true) }, habilitado = !guardando && nov.isNotBlank())
                                         BotonContorno("Registrar acción completa", { alRegistrar(RutaRegistrar(expedienteId = exp.id, tipo = TipoAccion.REVISION_EN_CEJ.texto)) })
                                     }
-                                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
-                                        BotonTexto("Saltar →", { avanzar(Resultado.SALTADO) })
+                                    if (r == null) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
+                                        BotonTexto("Saltar →", { avanzar(Resultado.SALTADO) }, habilitado = !guardando)
                                     }
                                 }
                             }
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Qué trajo la ficha pegada: punto de partida, sin novedad o la lista de lo nuevo. */
+@Composable
+private fun ResultadoLectura(r: ResultadoCej) {
+    val apagado = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            when {
+                r.primeraLectura -> "Primera lectura: ${plural(r.total, "actuación guardada", "actuaciones guardadas")}"
+                r.nuevos.isEmpty() -> "Sin novedad"
+                else -> plural(r.nuevos.size, "actuación nueva", "actuaciones nuevas")
+            },
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Text(
+            when {
+                r.primeraLectura -> "Desde la próxima revisión te avisaremos solo de lo nuevo."
+                r.avisos > 0 -> "Los actos del juzgado ya están en Notificaciones. Define su plazo cuando llegue la notificación."
+                else -> "La revisión quedó en el historial."
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = apagado,
+        )
+        if (r.masPaginas) {
+            Text(
+                "El CEJ reparte este expediente en varias páginas y se leyó solo la que copiaste. Comprueba que era la que tiene lo más reciente.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = pe.expedita.ui.tema.ExpeditaTema.colores.advertenciaTexto,
+            )
+        }
+        if (!r.primeraLectura) {
+            for (m in r.nuevos) Column {
+                Text("${fecha(m.fecha)} · ${tituloMovimiento(m.tipo, m.acto, m.resolucion)}", style = MaterialTheme.typography.titleSmall)
+                if (!m.sumilla.isNullOrEmpty()) Text(m.sumilla!!, style = MaterialTheme.typography.bodyMedium, color = apagado)
             }
         }
     }
