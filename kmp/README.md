@@ -22,7 +22,7 @@ La salida web queda en `composeApp/build/dist/wasmJs/productionExecutable`.
 
 ## Requisitos
 
-- JDK 17 o superior (probado con JDK 25) y el wrapper de Gradle 9.9.3 incluido.
+- JDK 17 o superior (probado con JDK 25) y el wrapper de Gradle 9.5.1 incluido (Android no funciona con 9.6 o posterior).
 - Android: instalar el Android SDK y definir `ANDROID_HOME`/`ANDROID_SDK_ROOT` o `sdk.dir` en `kmp/local.properties`. Sin SDK el build omite Android automáticamente (settings.gradle.kts).
 - iOS: requiere un Mac con Xcode; en Windows/Linux los targets iOS se omiten. Ver `iosApp/README.md`.
 

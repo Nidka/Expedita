@@ -45,7 +45,8 @@ export async function volcar(db) {
       )
     ).rows.map((c) => id(c.column_name))
     const nombre = `${id(esquema)}.${id(tabla)}`
-    const filas = (await db.query(`select to_jsonb(t)::text as f from ${nombre} t`)).rows.map((r) => r.f)
+    // Con orden fijo, dos copias de los mismos datos salen iguales
+    const filas = (await db.query(`select to_jsonb(t)::text as f from ${nombre} t order by to_jsonb(t)::text collate "C"`)).rows.map((r) => r.f)
     cuenta[`${esquema}.${tabla}`] = filas.length
     for (let i = 0; i < filas.length; i += 500) {
       const lote = `[${filas.slice(i, i + 500).join(',')}]`.replaceAll("'", "''")
